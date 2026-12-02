@@ -38,6 +38,7 @@ migrate_working_dir/
 /.vscode/
 /devtools_options.yaml
 /screenshots/demo.gif
+/screenshots/demo_light.gif
 
 # FVM (local Flutter version pin and SDK cache)
 /.fvm/

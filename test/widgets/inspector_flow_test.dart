@@ -325,4 +325,25 @@ void main() {
       expect(tester.getCenter(finder).dx, moreOrLessEquals(screenCenter));
     }
   });
+
+  testWidgets('the back button on Requests and Stats closes Dio Lens', (
+    tester,
+  ) async {
+    final h = await Harness.start(tester);
+    DioLens.open();
+    await h.settle();
+    expect(find.byType(DioLensHomePage), findsOneWidget);
+    await tester.tap(find.byTooltip('Close Dio Lens'));
+    await h.settle();
+    expect(find.byType(DioLensHomePage), findsNothing);
+
+    DioLens.open();
+    await h.settle();
+    await tester.tap(find.text('Stats'));
+    await h.settle();
+    expect(find.byType(StatsPage), findsOneWidget);
+    await tester.tap(find.byTooltip('Close Dio Lens').hitTestable());
+    await h.settle();
+    expect(find.byType(DioLensHomePage), findsNothing);
+  });
 }

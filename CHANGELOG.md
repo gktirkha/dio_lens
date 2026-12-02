@@ -1,3 +1,9 @@
+## 3.0.1
+
+- The Requests and Stats tabs have a back button at the start of their
+  header that closes Dio Lens, like Minimize in the menu.
+- README: new screenshots and a demo GIF in both dark and light themes.
+
 ## 3.0.0
 
 - **Breaking:** `DioLensMode.none` is now `DioLensMode.disabled`, and

@@ -82,12 +82,25 @@ class RequestHomeHeader extends StatelessWidget {
         border: Border(bottom: BorderSide(color: theme.border)),
       ),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 10, 10),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          onMinimize == null ? 16 : 6,
+          10,
+          10,
+          10,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
+                if (onMinimize case final onMinimize?) ...[
+                  DioLensIconButton(
+                    icon: Icons.chevron_left_rounded,
+                    tooltip: 'Close Dio Lens',
+                    onPressed: onMinimize,
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 const _BrandMark(),
                 const SizedBox(width: 9),
                 Expanded(

@@ -6,7 +6,8 @@ and stats. Replay requests, export them as HAR or JSON, and share them, with
 sensitive values masked.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gktirkha/dio_lens/master/screenshots/demo.gif" width="300" alt="Dragging the Dio Lens bubble, making a request, and opening it from the request-finished banner">
+  <img src="https://raw.githubusercontent.com/gktirkha/dio_lens/master/screenshots/demo.gif" width="260" alt="Making a request and opening it from the request-finished banner, dark theme">
+  <img src="https://raw.githubusercontent.com/gktirkha/dio_lens/master/screenshots/demo_light.gif" width="260" alt="Making a request and opening it from the request-finished banner, light theme">
 </p>
 
 ## Screenshots
