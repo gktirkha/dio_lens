@@ -35,8 +35,11 @@ sensitive values masked.
 - **Replay** a request through your own Dio, so your interceptors (auth,
   refresh) apply.
 - **API simulation**: fake an HTTP error, a network failure, a malformed body,
-  a mock response or a slow answer for matching requests, without touching
-  the backend. Simulated requests are clearly marked.
+  a mock response (JSON, text, HTML, forms or files) or a slow answer for
+  matching requests, or change the request before it is sent (redirect,
+  path, query, headers, body, method), without touching the backend.
+  Simulated requests are clearly marked, and rules can be exported and
+  imported.
 - **Export** every request as HAR 1.2 or JSON, and **share** one as a
   readable text report.
 - **Redaction** of sensitive headers and query parameters on screen, on the
@@ -289,7 +292,16 @@ tab. A rule applies to every matching request until it is turned off.
     certificate, or a cancel.
   - **Malformed body**: invalid JSON, a truncated or empty body, or HTML
     instead of JSON, made up or corrupting the real response.
-  - **Mock response**: any status, headers and a JSON, text or HTML body.
+  - **Mock response**: any status, headers and a JSON, text or HTML body, a
+    URL-encoded or multipart form (Postman-style rows; one key can hold
+    several files), or a raw file.
+- **Change the request** (for calls that reach the server): redirect to
+  another host (`staging`, `http://10.0.2.2:8080`), rewrite the path
+  (`/v1/` → `/v2/`, or a whole path with `$1` for the parts matched by
+  `*`), set, add or remove query parameters and request headers (after your
+  interceptors ran, so you can drop `Authorization` for a real 401), replace
+  the body or change the method. The detail page shows the request as the
+  app made it and, in a Sent view, as it went out.
 - **Response headers** can be set, added or removed in every behavior that
   has a response.
 - **Delay**: fixed, or random within a range.
@@ -339,6 +351,60 @@ Rules passed to `init` are added once, by id, then managed in the
 Simulations tab like any other. Rules persist with the default storage; a
 custom storage keeps them in memory unless it overrides `readSimulations` and
 `writeSimulations`.
+
+### Files
+
+Dio Lens has no file picker of its own and adds no dependency for one. To
+choose files for form file fields, File bodies and importing rules, pass
+your app's picker; without it those buttons are disabled, with a note.
+
+```dart
+DioLens.init(
+  navigatorKey: navigatorKey,
+  onPickFile: (request) async {
+    // Any picker: file_picker, image_picker, your own gallery.
+    final files = await myPicker(multiple: request.allowMultiple);
+    return [
+      for (final f in files) DioLensPickedFile(name: f.name, bytes: f.bytes),
+    ];
+  },
+  maxSimulationFileBytes: 5 * 1024 * 1024, // per file, the default
+);
+```
+
+Files larger than the limit are refused and listed.
+
+### Import and export
+
+Share rules with a teammate or keep scenarios in the repo. In the
+Simulations tab, export one rule, the selected ones or all of them as JSON
+(Save file through `onExport`, Copy JSON, or Share through `onShare`), with
+or without file contents. Values of redacted headers and query parameters
+are written as `[REDACTED]`, following the `external` redaction target.
+
+Import pastes JSON or opens a file through `onPickFile`, then previews every
+rule (new, replaces, same, invalid) before anything changes. You choose what
+happens when a rule exists (replace, keep both or skip) and can replace hosts
+(`api.staging.example.com` → `api.dev.example.com`). Imported rules arrive
+off unless you turn them on; rules with redacted values or missing files
+always stay off until fixed.
+
+```dart
+final file = await DioLens.exportSimulations(includeFiles: false);
+final result = await DioLens.importSimulations(
+  json,
+  onConflict: DioLensImportConflict.keepBoth,
+  hosts: {'api.staging.example.com': 'api.dev.example.com'},
+);
+
+// Or seed init from a file in your assets.
+DioLens.init(
+  navigatorKey: navigatorKey,
+  simulations: DioLensSimulationRule.listFromJson(
+    await rootBundle.loadString('assets/scenarios.json'),
+  ),
+);
+```
 
 ## Export and share
 
@@ -555,6 +621,8 @@ Future<void> main() async {
 | `DioLens.setSimulationEnabled(id, enabled)`  | Turns a simulation rule on or off.                                          |
 | `DioLens.removeSimulation(id)`               | Removes a simulation rule.                                                  |
 | `DioLens.pauseSimulations(paused)`           | Pauses or resumes every simulation rule.                                    |
+| `DioLens.exportSimulations(...)`             | Exports simulation rules as a JSON `DioLensExportFile`.                     |
+| `DioLens.importSimulations(json, ...)`       | Imports simulation rules from an export.                                    |
 | `DioLens.isInitialized` | Whether `init` was called. |
 | `DioLens.isUiEnabled`, `DioLens.isConsoleEnabled` | Whether recording and the UI, and console logs, are on in this build. |
 

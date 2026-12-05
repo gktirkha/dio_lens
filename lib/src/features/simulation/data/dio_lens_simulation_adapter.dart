@@ -9,6 +9,7 @@ import '../domain/entities/dio_lens_simulation_rule.dart';
 import '../domain/entities/request_simulation_entity.dart';
 import '../domain/utils/simulation_labels.dart';
 import 'dio_lens_simulation_store.dart';
+import 'simulated_body_encoder.dart';
 
 /// Wraps a Dio's [HttpClientAdapter] and applies simulation rules to matching
 /// requests. A simulated request still goes through Dio's own pipeline: the
@@ -57,13 +58,24 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
     final rule = store.take(options.method, options.uri);
     if (rule == null) return inner.fetch(options, requestStream, cancelFuture);
 
-    options.extra[extraKey] = RequestSimulationEntity(
+    var record = RequestSimulationEntity(
       ruleId: rule.id,
       ruleName: rule.name,
       behavior: rule.behavior.name,
       effect: simulationChips(rule).join(' · '),
       headerChanges: headerChangeLabels(rule.responseHeaders),
     );
+    options.extra[extraKey] = record;
+
+    // The request the server gets: rewritten when the rule changes it.
+    var sent = options;
+    var sentStream = requestStream;
+    if (rule.callsServer && !rule.request.isEmpty) {
+      final rewritten = await rewriteRequest(rule, options, requestStream);
+      sent = rewritten.options;
+      sentStream = rewritten.stream;
+      options.extra[extraKey] = record = record.withSentAs(rewritten.sentAs);
+    }
 
     if (rule.delay case final delay?) {
       await _wait(_pick(delay), options, cancelFuture);
@@ -78,12 +90,12 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
       ),
       DioLensSimulationBehavior.realResponse => _real(
         rule,
-        options,
-        requestStream,
+        sent,
+        sentStream,
         cancelFuture,
       ),
       DioLensSimulationBehavior.malformedBody when rule.corruptRealResponse =>
-        _corrupt(rule, options, requestStream, cancelFuture),
+        _corrupt(rule, sent, sentStream, cancelFuture),
       _ => _madeUp(rule, options, requestStream),
     };
   }
@@ -232,19 +244,20 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
     final status =
         rule.statusCode ??
         (rule.behavior == DioLensSimulationBehavior.httpError ? 500 : 200);
-    final String body;
+    final List<int> body;
     final String? contentType;
     if (malformed) {
-      body = malformedBodyLabel(rule.malformedBody).body;
+      body = utf8.encode(malformedBodyLabel(rule.malformedBody).body);
       contentType = rule.malformedBody == DioLensMalformedBody.html
           ? 'text/html; charset=utf-8'
           : 'application/json; charset=utf-8';
     } else {
-      body = rule.bodyType == DioLensSimulatedBodyType.none ? '' : rule.body;
-      contentType = rule.bodyType.contentType;
+      final encoded = await encodeSimulatedBody(rule.responseBody);
+      body = encoded.bytes;
+      contentType = encoded.contentType;
     }
     final noBody = status == 204 || status == 304;
-    final bytes = noBody ? const <int>[] : utf8.encode(body);
+    final bytes = noBody ? const <int>[] : body;
     final headers = <String, List<String>>{
       if (contentType != null && !noBody)
         Headers.contentTypeHeader: [contentType],
@@ -256,6 +269,108 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
       statusMessage: statusReason(status),
       headers: applyHeaderEdits(headers, rule.responseHeaders),
     );
+  }
+
+  /// The request [rule] sends instead of [options]: redirected, with its
+  /// path, query, headers, body and method changed. [options] is left as the
+  /// app made it, so the captured request stays the original.
+  static Future<
+    ({
+      RequestOptions options,
+      Stream<Uint8List>? stream,
+      RequestSentAsEntity sentAs,
+    })
+  >
+  rewriteRequest(
+    DioLensSimulationRule rule,
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+  ) async {
+    final rw = rule.request;
+    final uri = options.uri;
+    final target = rw.applyToUri(uri, pattern: rule.match.path);
+
+    final headers = <String, dynamic>{...options.headers};
+    var stream = requestStream;
+    Object? shownBody;
+    String? bodyType;
+    if (rw.body case final body?) {
+      await _drain(requestStream);
+      final encoded = await encodeSimulatedBody(body);
+      stream = Stream.value(encoded.bytes);
+      shownBody = encoded.display;
+      bodyType = encoded.contentType;
+      _setHeader(headers, Headers.contentTypeHeader, bodyType);
+      _setHeader(
+        headers,
+        Headers.contentLengthHeader,
+        '${encoded.bytes.length}',
+      );
+    }
+    for (final edit in enabledEdits(rw.headers)) {
+      final name = edit.name.trim();
+      switch (edit.op) {
+        case DioLensHeaderOp.remove:
+          _setHeader(headers, name, null);
+        case DioLensHeaderOp.set:
+          _setHeader(headers, name, edit.value);
+        case DioLensHeaderOp.add:
+          final existing = _header(headers, name);
+          _setHeader(
+            headers,
+            name,
+            existing == null ? edit.value : '$existing, ${edit.value}',
+          );
+      }
+    }
+    final method = (rw.method ?? '').trim().isEmpty
+        ? options.method
+        : rw.method!.trim().toUpperCase();
+    final sent = options.copyWith(
+      method: method,
+      baseUrl: '',
+      path: target.toString(),
+      queryParameters: {},
+      headers: headers,
+    );
+    return (
+      options: sent,
+      stream: stream,
+      sentAs: RequestSentAsEntity(
+        method: method,
+        uri: target,
+        headers: {
+          for (final e in headers.entries)
+            if (e.value != null)
+              e.key: e.value is List
+                  ? (e.value as List).join(', ')
+                  : '${e.value}',
+        },
+        body: shownBody,
+        contentType: bodyType,
+        bodyReplaced: rw.body != null,
+        changes: rw.changes,
+      ),
+    );
+  }
+
+  static String? _header(Map<String, dynamic> headers, String name) {
+    for (final e in headers.entries) {
+      if (e.key.toLowerCase() == name.toLowerCase() && e.value != null) {
+        return e.value is List ? (e.value as List).join(', ') : '${e.value}';
+      }
+    }
+    return null;
+  }
+
+  /// Sets [name] case-insensitively; null removes it.
+  static void _setHeader(
+    Map<String, dynamic> headers,
+    String name,
+    String? value,
+  ) {
+    headers.removeWhere((k, _) => k.toLowerCase() == name.toLowerCase());
+    if (value != null) headers[name] = value;
   }
 
   static Future<void> _drain(Stream<Uint8List>? stream) async {

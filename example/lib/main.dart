@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_lens/dio_lens.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'src/demo_file_picker.dart';
 import 'src/demo_page.dart';
 import 'src/platform/platform.dart';
 
@@ -57,6 +58,9 @@ void main() {
     uiMode: .debugProfile,
     consoleMode: .debugProfile,
     onExport: saveExport,
+    // Dio Lens has no file picker of its own: the app shows its own for form
+    // file fields, File bodies and importing rules. This one is a demo.
+    onPickFile: demoFilePicker(navigatorKey),
   );
 
   // Add Dio Lens last, and pass the Dio so Replay can re-send through it.

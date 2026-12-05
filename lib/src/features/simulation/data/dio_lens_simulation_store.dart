@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/storage/dio_lens_store.dart';
 import '../domain/entities/dio_lens_simulation_rule.dart';
+import 'simulation_tools.dart';
+import 'simulation_transfer.dart';
 
 /// The simulation rules and their switches.
 @immutable
@@ -52,8 +54,12 @@ class DioLensSimulationStore {
     required this._store,
     required this._allowed,
     this._seeds = const [],
+    this.tools = const SimulationTools(),
     Random? random,
   }) : _random = random ?? Random();
+
+  /// The app's file picker, export and share handlers.
+  final SimulationTools tools;
 
   final DioLensStore _store;
   final bool Function() _allowed;
@@ -217,6 +223,59 @@ class DioLensSimulationStore {
       ],
     ),
   );
+
+  /// Adds [rules] from an import, newest first. A rule whose id exists is
+  /// handled as [conflict] says; [hosts] maps old hosts to new ones. Rules
+  /// arrive off unless [enable] (or they replace a rule that was on), and
+  /// always off when they need attention.
+  DioLensImportResult importRules(
+    List<DioLensSimulationRule> rules, {
+    DioLensImportConflict conflict = DioLensImportConflict.replace,
+    Map<String, String> hosts = const {},
+    bool enable = false,
+    int skipped = 0,
+    List<String> invalid = const [],
+  }) {
+    final list = [..._state.value.rules];
+    final fresh = <DioLensSimulationRule>[];
+    final ids = <String>[];
+    var added = 0, replaced = 0;
+    for (final rule in rules) {
+      final i = list.indexWhere((r) => r.id == rule.id);
+      if (i >= 0 && conflict == DioLensImportConflict.skip) {
+        skipped++;
+        continue;
+      }
+      final keepOn =
+          i >= 0 &&
+          conflict == DioLensImportConflict.replace &&
+          list[i].enabled;
+      var r = SimulationTransfer.prepare(
+        rule,
+        enabled: enable || keepOn,
+        hosts: hosts,
+      );
+      if (i >= 0 && conflict == DioLensImportConflict.replace) {
+        list[i] = r;
+        replaced++;
+      } else {
+        if (i >= 0) {
+          r = r.copyWith(id: newRuleId(), name: '${r.name} (imported)');
+        }
+        fresh.add(r);
+        added++;
+      }
+      ids.add(r.id);
+    }
+    _set(_state.value.copyWith(rules: [...fresh, ...list]));
+    return DioLensImportResult(
+      added: added,
+      replaced: replaced,
+      skipped: skipped,
+      invalid: invalid,
+      ids: ids,
+    );
+  }
 
   /// Removes every rule.
   void deleteAll() => _set(_state.value.copyWith(rules: const []));

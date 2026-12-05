@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -328,7 +326,29 @@ List<(String, String, String)> suggestedHeaders(int? status) => [
   const ('X-RateLimit-Remaining', 'Calls left in this window', '0'),
 ];
 
-/// The response header edits of a rule: one row per edit, with Set, Add or
+/// Suggested request headers. Each is (name, hint, sample value).
+const List<(String, String, String)> suggestedRequestHeaders = [
+  ('Authorization', 'Credentials sent by the app', 'Bearer <token>'),
+  ('Accept-Language', 'Preferred response language', 'ar'),
+  ('Accept', 'Formats the app accepts', 'application/json'),
+  ('User-Agent', 'Client identifier', 'Dio/5.4.0'),
+  ('X-App-Version', 'App version header', '3.2.0'),
+  ('Cookie', 'Cookies sent by the app', 'session=abc'),
+];
+
+/// What a [SimulationHeaderEditor] edits.
+enum SimulationEditKind {
+  /// Response headers.
+  response,
+
+  /// Request headers.
+  request,
+
+  /// Query parameters.
+  query,
+}
+
+/// Header or query edits of a rule: one row per edit, with Set, Add or
 /// Remove, plus suggestions.
 class SimulationHeaderEditor extends StatefulWidget {
   /// Creates the editor.
@@ -336,10 +356,14 @@ class SimulationHeaderEditor extends StatefulWidget {
     super.key,
     required this.edits,
     required this.onChanged,
-    required this.status,
-    required this.madeUp,
+    this.status,
+    this.madeUp = false,
     this.autoHeaders = const {},
+    this.kind = SimulationEditKind.response,
   });
+
+  /// Response headers, request headers or query parameters.
+  final SimulationEditKind kind;
 
   /// The edits.
   final List<DioLensHeaderEdit> edits;
@@ -417,20 +441,31 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
+    final kind = widget.kind;
+    final noun = kind == SimulationEditKind.query ? 'parameter' : 'header';
     final used = {for (final e in widget.edits) e.name.toLowerCase()};
     final suggestions = [
-      for (final s in suggestedHeaders(widget.status))
+      for (final s in switch (kind) {
+        SimulationEditKind.response => suggestedHeaders(widget.status),
+        SimulationEditKind.request => suggestedRequestHeaders,
+        SimulationEditKind.query => const <(String, String, String)>[],
+      })
         if (!used.contains(s.$1.toLowerCase())) s,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          widget.madeUp
-              ? 'Sent with the made-up response'
-              : 'Changes on top of what the server sends',
-          style: TextStyle(fontSize: 12, color: theme.textFaint),
-        ),
+        Text(switch (kind) {
+          SimulationEditKind.response =>
+            widget.madeUp
+                ? 'Sent with the made-up response'
+                : 'Changes on top of what the server sends',
+          SimulationEditKind.request =>
+            'Changes on top of what the app sends, including headers added '
+                'by its interceptors',
+          SimulationEditKind.query =>
+            'Changes on top of the query the app sends',
+        }, style: TextStyle(fontSize: 12, color: theme.textFaint)),
         const SizedBox(height: 10),
         for (final MapEntry(:key, :value) in widget.autoHeaders.entries)
           _AutoRow(name: key, value: value),
@@ -440,6 +475,7 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
             edit: widget.edits[i],
             name: _fields[i].$1,
             value: _fields[i].$2,
+            noun: noun,
             onChanged: (e) => _update(i, e),
             onDelete: () => _remove(i),
           ),
@@ -449,7 +485,7 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
           child: TextButton.icon(
             onPressed: () => _add('', ''),
             icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Add header'),
+            label: Text('Add $noun'),
           ),
         ),
         if (suggestions.isNotEmpty) ...[
@@ -558,8 +594,10 @@ class _EditRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     required this.onDelete,
+    this.noun = 'header',
   });
 
+  final String noun;
   final DioLensHeaderEdit edit;
   final TextEditingController name;
   final TextEditingController value;
@@ -596,7 +634,7 @@ class _EditRow extends StatelessWidget {
             Row(
               children: [
                 IconButton(
-                  tooltip: 'Delete header',
+                  tooltip: 'Delete $noun',
                   visualDensity: VisualDensity.compact,
                   onPressed: onDelete,
                   icon: Icon(
@@ -676,232 +714,17 @@ class _EditRow extends StatelessWidget {
                   onChanged: (v) => onChanged(edit.copyWith(value: v)),
                 ),
               ),
+            if (!remove && edit.value == DioLensSimulationRule.redactedValue)
+              const Padding(
+                padding: EdgeInsetsDirectional.only(start: 12, top: 6),
+                child: SimulationNote(
+                  'This value was redacted on export. Fill it in before '
+                  'turning the rule on.',
+                  warning: true,
+                ),
+              ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The body of a made-up response: a type, a mono editor with Format and
-/// Validate, and "Use captured response".
-class SimulationBodyEditor extends StatefulWidget {
-  /// Creates the editor.
-  const SimulationBodyEditor({
-    super.key,
-    required this.type,
-    required this.text,
-    required this.onChanged,
-    this.allowNone = true,
-    this.captured,
-  });
-
-  /// The body type.
-  final DioLensSimulatedBodyType type;
-
-  /// The body text.
-  final String text;
-
-  /// Called with the new type and text.
-  final void Function(DioLensSimulatedBodyType type, String text) onChanged;
-
-  /// Whether None is offered.
-  final bool allowNone;
-
-  /// The captured response body to start from, if any.
-  final String? captured;
-
-  @override
-  State<SimulationBodyEditor> createState() => _SimulationBodyEditorState();
-}
-
-class _SimulationBodyEditorState extends State<SimulationBodyEditor> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.text,
-  );
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _set(String text) {
-    _text.text = text;
-    widget.onChanged(widget.type, text);
-    setState(() {});
-  }
-
-  String? get _jsonError {
-    if (widget.type != DioLensSimulatedBodyType.json) return null;
-    final text = _text.text.trim();
-    if (text.isEmpty) return null;
-    try {
-      jsonDecode(text);
-      return null;
-    } on FormatException catch (e) {
-      return e.message;
-    }
-  }
-
-  static String _template(DioLensSimulatedBodyType type) => switch (type) {
-    DioLensSimulatedBodyType.json =>
-      '{\n  "error": {\n    "message": "Something went wrong"\n  }\n}',
-    DioLensSimulatedBodyType.html =>
-      '<html><body><h1>Something went wrong</h1></body></html>',
-    DioLensSimulatedBodyType.text => 'Something went wrong',
-    DioLensSimulatedBodyType.none => '',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DioLensTheme.of(context);
-    final types = [
-      if (widget.allowNone) DioLensSimulatedBodyType.none,
-      DioLensSimulatedBodyType.json,
-      DioLensSimulatedBodyType.text,
-      DioLensSimulatedBodyType.html,
-    ];
-    final error = _jsonError;
-    final isJson = widget.type == DioLensSimulatedBodyType.json;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SimulationSegmented<DioLensSimulatedBodyType>(
-          options: types,
-          selected: widget.type,
-          labelOf: (t) => switch (t) {
-            DioLensSimulatedBodyType.none => 'None',
-            DioLensSimulatedBodyType.json => 'JSON',
-            DioLensSimulatedBodyType.text => 'Text',
-            DioLensSimulatedBodyType.html => 'HTML',
-          },
-          onChanged: (t) {
-            final text = _text.text.trim().isEmpty ? _template(t) : _text.text;
-            _text.text = text;
-            widget.onChanged(t, text);
-            setState(() {});
-          },
-        ),
-        if (widget.type != DioLensSimulatedBodyType.none) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              if (isJson)
-                _ToolButton(
-                  icon: Icons.format_align_left_rounded,
-                  label: 'Format',
-                  onTap: error != null || _text.text.trim().isEmpty
-                      ? null
-                      : () => _set(
-                          const JsonEncoder.withIndent('  ')
-                              .convert(jsonDecode(_text.text)),
-                        ),
-                ),
-              if (widget.captured case final captured?)
-                _ToolButton(
-                  icon: Icons.content_copy_rounded,
-                  label: 'Use captured response',
-                  onTap: () => _set(captured),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: theme.surface2,
-              border: Border.all(
-                color: error != null ? theme.danger : theme.border,
-              ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: TextField(
-              controller: _text,
-              minLines: 5,
-              maxLines: 14,
-              keyboardType: TextInputType.multiline,
-              textDirection: TextDirection.ltr,
-              style: theme.monoTextStyle.copyWith(
-                fontSize: 12.5,
-                height: 1.45,
-                color: theme.text,
-              ),
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                hintText: isJson
-                    ? 'Paste JSON or tap Use captured response'
-                    : 'Response body',
-              ),
-              onChanged: (t) {
-                widget.onChanged(widget.type, t);
-                setState(() {});
-              },
-            ),
-          ),
-          if (isJson && _text.text.trim().isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Icon(
-                  error == null
-                      ? Icons.check_rounded
-                      : Icons.error_outline_rounded,
-                  size: 15,
-                  color: error == null ? theme.success : theme.danger,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    error == null ? 'Valid JSON' : 'Invalid JSON: $error',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: error == null ? theme.success : theme.danger,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ],
-    );
-  }
-}
-
-class _ToolButton extends StatelessWidget {
-  const _ToolButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DioLensTheme.of(context);
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 15),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: theme.textMuted,
-        backgroundColor: theme.surface2,
-        side: BorderSide(color: theme.border),
-        minimumSize: const Size(0, 32),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        visualDensity: VisualDensity.compact,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
       ),
     );
   }

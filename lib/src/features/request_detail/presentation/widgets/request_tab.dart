@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../theme/dio_lens_theme.dart';
+import '../../../simulation/presentation/widgets/simulation_widgets.dart';
+
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/enums/dio_lens_redaction_target.dart';
 import '../../domain/entities/request_detail_entity.dart';
@@ -14,7 +17,12 @@ class RequestTab extends StatelessWidget {
     super.key,
     required this.request,
     this.settings = const DioLensSettings(),
+    this.sentView,
   });
+
+  /// Whether the request as sent (after a simulation rule changed it) is
+  /// shown instead of the original; null shows the original.
+  final ValueNotifier<bool>? sentView;
 
   /// The request shown.
   final RequestDetailEntity request;
@@ -24,8 +32,46 @@ class RequestTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sent = request.simulation?.sentAs;
+    final view = sentView;
+    if (sent == null || view == null) return _content(context, request, null);
+    return ValueListenableBuilder<bool>(
+      valueListenable: view,
+      builder: (context, showSent, _) {
+        final shown = showSent
+            ? request.copyWith(
+                method: sent.method,
+                uri: sent.uri,
+                requestHeaders: sent.headers,
+                requestBody: sent.bodyReplaced
+                    ? sent.body
+                    : request.requestBody,
+                requestContentType: sent.bodyReplaced
+                    ? sent.contentType
+                    : request.requestContentType,
+              )
+            : request;
+        return _content(
+          context,
+          shown,
+          _SentToggle(
+            showSent: showSent,
+            url: '${shown.method} ${shown.uri}',
+            onChanged: (v) => view.value = v,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    RequestDetailEntity request,
+    Widget? leading,
+  ) {
     final params = request.queryParameters;
     final sections = <Widget>[
+      ?leading,
       if (request.requestHeaders.isEmpty)
         const _EmptySection(title: 'Headers')
       else
@@ -79,6 +125,54 @@ class RequestTab extends StatelessWidget {
       itemCount: sections.length,
       separatorBuilder: (_, _) => const SizedBox(height: 14),
       itemBuilder: (_, i) => sections[i],
+    );
+  }
+}
+
+class _SentToggle extends StatelessWidget {
+  const _SentToggle({
+    required this.showSent,
+    required this.url,
+    required this.onChanged,
+  });
+
+  final bool showSent;
+  final String url;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            SizedBox(
+              width: 190,
+              child: SimulationSegmented<bool>(
+                options: const [false, true],
+                selected: showSent,
+                labelOf: (sent) => sent ? 'Sent' : 'Original',
+                onChanged: onChanged,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                showSent ? 'What actually went out' : 'What the app made',
+                style: TextStyle(fontSize: 12, color: theme.textFaint),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SelectableText(
+          url,
+          textDirection: TextDirection.ltr,
+          style: theme.monoTextStyle.copyWith(fontSize: 12, color: theme.text),
+        ),
+      ],
     );
   }
 }

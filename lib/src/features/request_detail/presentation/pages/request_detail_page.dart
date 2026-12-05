@@ -58,10 +58,12 @@ class RequestDetailPage extends StatefulWidget {
 
 class _RequestDetailPageState extends State<RequestDetailPage> {
   late final RequestDetailController _controller = widget.createController();
+  final ValueNotifier<bool> _sentView = ValueNotifier(false);
 
   @override
   void dispose() {
     _controller.dispose();
+    _sentView.dispose();
     super.dispose();
   }
 
@@ -198,7 +200,12 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       overviewLeading: recorded == null
           ? null
           : SimulationOverviewBox(
-              simulation: recorded,
+              simulation:
+                  RequestRedactor.redact(
+                    request,
+                    _controller.settings,
+                  ).simulation ??
+                  recorded,
               rule: simulations?.ruleById(recorded.ruleId),
               onOpenRule: simulations == null
                   ? null
@@ -206,7 +213,9 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
               onTurnOff: simulations == null
                   ? null
                   : () => simulations.setEnabled(recorded.ruleId, false),
+              onShowSent: () => _sentView.value = true,
             ),
+      sentView: _sentView,
     );
   }
 }
@@ -223,7 +232,10 @@ class _DetailBody extends StatelessWidget {
     this.simulateState = SimulateActionState.inactive,
     this.onOpenRule,
     this.overviewLeading,
+    this.sentView,
   });
+
+  final ValueNotifier<bool>? sentView;
 
   final VoidCallback? onSimulate;
   final SimulateActionState simulateState;
@@ -300,7 +312,11 @@ class _DetailBody extends StatelessWidget {
                   settings: settings,
                   leading: overviewLeading,
                 ),
-                RequestTab(request: request, settings: settings),
+                RequestTab(
+                  request: request,
+                  settings: settings,
+                  sentView: sentView,
+                ),
                 ResponseTab(request: request, settings: settings),
               ],
             ),

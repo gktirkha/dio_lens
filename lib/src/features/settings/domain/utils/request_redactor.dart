@@ -21,19 +21,36 @@ abstract final class RequestRedactor {
             ? mask
             : e.value,
     };
-    final uri = request.uri;
+    Uri url(Uri uri) => !uri.hasQuery || uri.query.isEmpty
+        ? uri
+        : uri.replace(
+            query: [
+              for (final pair in uri.query.split('&'))
+                if (pair.isNotEmpty) _maskPair(pair, settings, target),
+            ].join('&'),
+          );
+    final simulation = request.simulation;
+    final sent = simulation?.sentAs;
     return request.copyWith(
       requestHeaders: headers(request.requestHeaders),
       responseHeaders: headers(request.responseHeaders),
-      uri: request.query == null
-          ? uri
-          : uri.replace(
-              query: [
-                for (final p in request.queryParameters)
-                  '${Uri.encodeQueryComponent(p.key)}='
-                      '${settings.isQueryParamRedacted(p.key, target: target) ? mask : Uri.encodeQueryComponent(p.value)}',
-              ].join('&'),
+      uri: url(request.uri),
+      simulation: sent == null
+          ? simulation
+          : simulation!.withSentAs(
+              sent.copyWith(uri: url(sent.uri), headers: headers(sent.headers)),
             ),
     );
+  }
+
+  static String _maskPair(
+    String pair,
+    DioLensSettings settings,
+    DioLensRedactionTarget target,
+  ) {
+    final i = pair.indexOf('=');
+    final key = Uri.decodeQueryComponent(i < 0 ? pair : pair.substring(0, i));
+    if (!settings.isQueryParamRedacted(key, target: target)) return pair;
+    return '${Uri.encodeQueryComponent(key)}=$mask';
   }
 }

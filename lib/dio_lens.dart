@@ -17,5 +17,8 @@ export 'src/features/settings/domain/enums/dio_lens_size_unit.dart';
 export 'src/features/share/domain/entities/dio_lens_share_content.dart';
 export 'src/features/simulation/data/dio_lens_simulation_store.dart'
     show DioLensSimulationState;
+export 'src/features/simulation/data/simulation_transfer.dart'
+    show DioLensImportConflict, DioLensImportResult;
+export 'src/features/simulation/domain/entities/dio_lens_file_pick.dart';
 export 'src/features/simulation/domain/entities/dio_lens_simulation_rule.dart';
 export 'src/interceptor/dio_lens_interceptor.dart';

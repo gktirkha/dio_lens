@@ -418,7 +418,11 @@ class SimulationOverviewBox extends StatelessWidget {
     this.rule,
     this.onOpenRule,
     this.onTurnOff,
+    this.onShowSent,
   });
+
+  /// Shows the request as it was sent, on the Request tab.
+  final VoidCallback? onShowSent;
 
   /// What was recorded when the rule fired.
   final RequestSimulationEntity simulation;
@@ -570,6 +574,50 @@ class SimulationOverviewBox extends StatelessWidget {
                                   : theme.accent,
                             ),
                           ),
+                      ],
+                    ),
+                  ),
+                if (simulation.sentAs case final sent?)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: theme.surface2,
+                      border: Border.all(color: theme.border),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        row(
+                          'Sent as',
+                          Text(
+                            '${sent.method} ${sent.uri}',
+                            textDirection: TextDirection.ltr,
+                            style: mono,
+                          ),
+                        ),
+                        for (final c in sent.changes)
+                          Text(
+                            c,
+                            textDirection: TextDirection.ltr,
+                            style: mono.copyWith(
+                              fontSize: 12,
+                              color: c.startsWith('−')
+                                  ? theme.danger
+                                  : theme.accent,
+                            ),
+                          ),
+                        const SizedBox(height: 6),
+                        TextButton.icon(
+                          onPressed: () {
+                            onShowSent?.call();
+                            DefaultTabController.maybeOf(context)?.animateTo(1);
+                          },
+                          icon: const Icon(Icons.north_east_rounded, size: 16),
+                          label: const Text('Show sent request'),
+                        ),
                       ],
                     ),
                   ),

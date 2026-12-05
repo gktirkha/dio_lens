@@ -28,6 +28,9 @@ class Harness {
     FakeAdapter? adapter,
     Size size = const Size(420, 900),
     bool cupertino = false,
+    DioLensFilePicker? onPickFile,
+    int maxSimulationFileBytes = 5 * 1024 * 1024,
+    List<DioLensSimulationRule> simulations = const [],
   }) async {
     tester.view
       ..physicalSize = size
@@ -44,6 +47,9 @@ class Harness {
       settings: settings,
       onExport: onExport,
       onShare: onShare,
+      onPickFile: onPickFile,
+      maxSimulationFileBytes: maxSimulationFileBytes,
+      simulations: simulations,
     );
     final fake = adapter ?? FakeAdapter();
     final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))

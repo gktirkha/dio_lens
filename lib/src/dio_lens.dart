@@ -9,6 +9,8 @@ import 'core/storage/shared_preferences_dio_lens_storage.dart';
 import 'features/simulation/data/dio_lens_simulation_store.dart';
 import 'features/export/domain/entities/dio_lens_export_file.dart';
 import 'features/settings/domain/entities/dio_lens_settings.dart';
+import 'features/simulation/data/simulation_transfer.dart';
+import 'features/simulation/domain/entities/dio_lens_file_pick.dart';
 import 'features/simulation/domain/entities/dio_lens_simulation_rule.dart';
 import 'features/share/domain/entities/dio_lens_share_content.dart';
 
@@ -27,7 +29,11 @@ abstract final class DioLens {
   /// [onExport] receives exported files and [onShare] shared requests; without
   /// them the export and Share buttons are disabled or hidden. [simulations]
   /// are API simulation rules to start with: each is added once, by id, then
-  /// managed in the Simulations tab like any other rule.
+  /// managed in the Simulations tab like any other rule. [onPickFile] shows
+  /// the app's own file picker for form file fields, File bodies and
+  /// importing rules from a file (Dio Lens has no picker of its own); without
+  /// it those options are hidden. [maxSimulationFileBytes] limits each file a
+  /// rule holds (5 MB by default).
   static void init({
     required GlobalKey<NavigatorState> navigatorKey,
     DioLensSettings settings = const DioLensSettings(),
@@ -37,6 +43,8 @@ abstract final class DioLens {
     DioLensExportCallback? onExport,
     DioLensShareCallback? onShare,
     List<DioLensSimulationRule> simulations = const [],
+    DioLensFilePicker? onPickFile,
+    int maxSimulationFileBytes = DioLensRuntime.defaultMaxSimulationFileBytes,
   }) {
     final runtime = DioLensRuntime.current = DioLensRuntime(
       navigatorKey: navigatorKey,
@@ -45,6 +53,8 @@ abstract final class DioLens {
       onExport: onExport,
       onShare: onShare,
       simulations: simulations,
+      onPickFile: onPickFile,
+      maxSimulationFileBytes: maxSimulationFileBytes,
       initialSettings: settings,
       storage: storage != null
           ? () => storage
@@ -123,6 +133,71 @@ abstract final class DioLens {
     final simulations = _runtime.simulations;
     await simulations.ready;
     simulations.setPaused(paused);
+  }
+
+  /// Exports the simulation rules with [ids] (every rule when null) as a
+  /// JSON file, masked for the `external` redaction target. Without
+  /// [includeFiles], files are listed by name only and must be chosen again
+  /// after importing.
+  static Future<DioLensExportFile> exportSimulations({
+    List<String>? ids,
+    bool includeFiles = true,
+  }) async {
+    final simulations = _allowedSimulations();
+    await simulations.ready;
+    final rules = [
+      for (final r in simulations.state.value.rules)
+        if (ids == null || ids.contains(r.id)) r,
+    ];
+    return simulations.tools.export(rules, includeFiles: includeFiles);
+  }
+
+  /// Imports simulation rules from [json], an export made by Dio Lens. Rules
+  /// whose id exists are handled as [onConflict] says; [hosts] maps hosts in
+  /// the file to the ones to use. Imported rules arrive off unless [enable],
+  /// and always off when they need attention (redacted values, missing
+  /// files). Throws a [FormatException] when [json] is not an export, and a
+  /// [StateError] when simulation is not allowed in this build.
+  static Future<DioLensImportResult> importSimulations(
+    String json, {
+    DioLensImportConflict onConflict = DioLensImportConflict.replace,
+    bool enable = false,
+    Map<String, String> hosts = const {},
+  }) async {
+    final simulations = _allowedSimulations();
+    await simulations.ready;
+    final preview = SimulationTransfer.preview(
+      SimulationTransfer.decode(json),
+      existing: simulations.state.value.rules,
+      maxFileBytes: simulations.tools.maxFileBytes,
+    );
+    final rows = preview.rows;
+    return simulations.importRules(
+      [
+        for (final r in rows)
+          if (r.checkedByDefault) r.rule,
+      ],
+      conflict: onConflict,
+      enable: enable,
+      hosts: hosts,
+      skipped: rows.where((r) => r.kind == SimulationImportKind.same).length,
+      invalid: [
+        for (final r in rows)
+          if (r.kind == SimulationImportKind.invalid)
+            '${r.rule.name.isEmpty ? r.rule.id : r.rule.name}: ${r.reason}',
+      ],
+    );
+  }
+
+  static DioLensSimulationStore _allowedSimulations() {
+    final runtime = _runtime;
+    if (!runtime.isSimulationAllowed) {
+      throw StateError(
+        'API simulation is not allowed in this build: see '
+        'DioLensSettings.allowSimulation and the uiMode of DioLens.init.',
+      );
+    }
+    return runtime.simulations;
   }
 
   static DioLensRuntime get _runtime =>

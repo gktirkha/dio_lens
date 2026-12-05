@@ -15,6 +15,9 @@ import '../../features/request_home/data/data_sources/request_home_local_data_so
 import '../../features/settings/data/data_sources/settings_local_data_source.dart';
 import '../../features/settings/domain/entities/dio_lens_settings.dart';
 import '../../features/simulation/data/dio_lens_simulation_store.dart';
+import '../../features/settings/domain/enums/dio_lens_redaction_target.dart';
+import '../../features/simulation/data/simulation_tools.dart';
+import '../../features/simulation/domain/entities/dio_lens_file_pick.dart';
 import '../../features/simulation/domain/entities/dio_lens_simulation_rule.dart';
 import '../../features/stats/data/data_sources/stats_local_data_source.dart';
 import '../../theme/dio_lens_theme_mode_controller.dart';
@@ -39,6 +42,8 @@ class DioLensRuntime {
     required DioLensStorage Function() storage,
     this.onExport,
     this.onShare,
+    this.onPickFile,
+    this.maxSimulationFileBytes = defaultMaxSimulationFileBytes,
     List<DioLensSimulationRule> simulations = const [],
   }) : _storageFactory = storage,
        _simulationSeeds = simulations;
@@ -48,6 +53,17 @@ class DioLensRuntime {
 
   /// The app's export handler; null disables export in the UI.
   final DioLensExportCallback? onExport;
+
+  /// The app's file picker; null hides file fields, File bodies and
+  /// importing from a file.
+  final DioLensFilePicker? onPickFile;
+
+  /// Size limit of one file held by a simulation rule.
+  final int maxSimulationFileBytes;
+
+  /// The default of [maxSimulationFileBytes]: 5 MB.
+  static const int defaultMaxSimulationFileBytes =
+      SimulationTools.defaultMaxFileBytes;
 
   /// The runtime of the last `DioLens.init`; null before it.
   static DioLensRuntime? current;
@@ -79,6 +95,20 @@ class DioLensRuntime {
     store: store,
     allowed: () => isSimulationAllowed,
     seeds: _simulationSeeds,
+    tools: SimulationTools(
+      pickFile: onPickFile,
+      maxFileBytes: maxSimulationFileBytes,
+      onExport: onExport == null ? null : (file) async => onExport!(file),
+      onShare: onShare,
+      redactHeader: (h) => store.settings.value.isHeaderRedacted(
+        h,
+        target: DioLensRedactionTarget.external,
+      ),
+      redactQuery: (q) => store.settings.value.isQueryParamRedacted(
+        q,
+        target: DioLensRedactionTarget.external,
+      ),
+    ),
   );
 
   /// Whether API simulation is available in this build: the UI is enabled and

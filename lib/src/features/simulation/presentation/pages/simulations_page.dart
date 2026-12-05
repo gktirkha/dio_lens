@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/dio_lens_confirm_dialog.dart';
@@ -9,6 +11,7 @@ import '../../data/dio_lens_simulation_store.dart';
 import '../../domain/entities/dio_lens_simulation_rule.dart';
 import '../../domain/utils/simulation_labels.dart';
 import 'simulation_editor_sheet.dart';
+import 'simulation_transfer_sheets.dart';
 
 /// Filter chips of the Simulations tab.
 enum SimulationRuleFilter {
@@ -74,6 +77,45 @@ class _SimulationsPageState extends State<SimulationsPage> {
   SimulationRuleFilter _filter = SimulationRuleFilter.all;
   bool _searchOpen = false;
   final TextEditingController _search = TextEditingController();
+  bool _selecting = false;
+  final Set<String> _selected = {};
+  Set<String> _highlight = {};
+  Timer? _highlightTimer;
+
+  Future<void> _export({
+    SimulationExportScope scope = SimulationExportScope.all,
+    String? ruleId,
+  }) async {
+    final done = await showSimulationExport(
+      context,
+      store: _store,
+      scope: scope,
+      ruleId: ruleId,
+      selected: _selected.toList(),
+    );
+    if (done && scope == SimulationExportScope.selected && mounted) {
+      setState(() {
+        _selecting = false;
+        _selected.clear();
+      });
+    }
+  }
+
+  Future<void> _import() async {
+    final ids = await showSimulationImport(context, store: _store);
+    if (!mounted || ids.isEmpty) return;
+    setState(() {
+      _filter = SimulationRuleFilter.all;
+      _search.clear();
+      _searchOpen = false;
+      _selecting = false;
+      _highlight = ids.toSet();
+    });
+    _highlightTimer?.cancel();
+    _highlightTimer = Timer(const Duration(milliseconds: 2400), () {
+      if (mounted) setState(() => _highlight = {});
+    });
+  }
 
   DioLensSimulationStore get _store => widget.store;
 
@@ -87,6 +129,7 @@ class _SimulationsPageState extends State<SimulationsPage> {
 
   @override
   void dispose() {
+    _highlightTimer?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -243,6 +286,29 @@ class _SimulationsPageState extends State<SimulationsPage> {
                     ),
                     MenuItemButton(
                       style: dioLensMenuItemStyle(context),
+                      leadingIcon: const Icon(Icons.checklist_rounded),
+                      onPressed: hasRules
+                          ? () => setState(() {
+                              _selecting = true;
+                              _selected.clear();
+                            })
+                          : null,
+                      child: const Text('Select rules'),
+                    ),
+                    MenuItemButton(
+                      style: dioLensMenuItemStyle(context),
+                      leadingIcon: const Icon(Icons.download_rounded),
+                      onPressed: hasRules ? _export : null,
+                      child: const Text('Export…'),
+                    ),
+                    MenuItemButton(
+                      style: dioLensMenuItemStyle(context),
+                      leadingIcon: const Icon(Icons.upload_rounded),
+                      onPressed: _import,
+                      child: const Text('Import…'),
+                    ),
+                    MenuItemButton(
+                      style: dioLensMenuItemStyle(context),
                       leadingIcon: const Icon(Icons.block_rounded),
                       onPressed: state.activeCount == 0
                           ? null
@@ -313,10 +379,21 @@ class _SimulationsPageState extends State<SimulationsPage> {
         body:
             'Open a request and tap Simulate to fake an error, a delay or a '
             'response.',
-        action: TextButton.icon(
-          onPressed: _new,
-          icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text('New simulation'),
+        action: Wrap(
+          spacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: _new,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('New simulation'),
+            ),
+            TextButton.icon(
+              onPressed: _import,
+              icon: const Icon(Icons.upload_rounded, size: 18),
+              label: const Text('Import'),
+            ),
+          ],
         ),
       );
     }
@@ -334,10 +411,31 @@ class _SimulationsPageState extends State<SimulationsPage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: _MasterCard(
-            state: state,
-            onChanged: (on) => _store.setPaused(!on),
-          ),
+          child: _selecting
+              ? _SelectionBar(
+                  count: _selected.length,
+                  allSelected:
+                      rules.isNotEmpty &&
+                      rules.every((r) => _selected.contains(r.id)),
+                  onAll: () => setState(() {
+                    if (rules.every((r) => _selected.contains(r.id))) {
+                      _selected.clear();
+                    } else {
+                      _selected.addAll(rules.map((r) => r.id));
+                    }
+                  }),
+                  onExport: _selected.isEmpty
+                      ? null
+                      : () => _export(scope: SimulationExportScope.selected),
+                  onDone: () => setState(() {
+                    _selecting = false;
+                    _selected.clear();
+                  }),
+                )
+              : _MasterCard(
+                  state: state,
+                  onChanged: (on) => _store.setPaused(!on),
+                ),
         ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -385,7 +483,18 @@ class _SimulationsPageState extends State<SimulationsPage> {
         key: ValueKey(rule.id),
         rule: rule,
         paused: state.paused,
-        onTap: () => _edit(rule),
+        highlighted: _highlight.contains(rule.id),
+        selected: _selecting ? _selected.contains(rule.id) : null,
+        onTap: _selecting
+            ? () => setState(
+                () => _selected.contains(rule.id)
+                    ? _selected.remove(rule.id)
+                    : _selected.add(rule.id),
+              )
+            : () => _edit(rule),
+        onExport: () =>
+            _export(scope: SimulationExportScope.one, ruleId: rule.id),
+        onFix: () => _edit(rule),
         onEnabled: (v) => _store.setEnabled(rule.id, v),
         onDelete: () => _delete(rule),
         onDuplicate: () => _store.duplicate(rule.id),
@@ -480,6 +589,67 @@ class _MasterCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    required this.count,
+    required this.allSelected,
+    required this.onAll,
+    required this.onExport,
+    required this.onDone,
+  });
+
+  final int count;
+  final bool allSelected;
+  final VoidCallback onAll;
+  final VoidCallback? onExport;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: theme.surface2,
+        border: Border.all(color: theme.border),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                '$count selected',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: theme.text,
+                ),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onAll,
+            child: Text(allSelected ? 'Select none' : 'Select all'),
+          ),
+          FilledButton.icon(
+            onPressed: onExport,
+            style: FilledButton.styleFrom(
+              backgroundColor: theme.accent,
+              foregroundColor: theme.onAccent,
+              visualDensity: VisualDensity.compact,
+            ),
+            icon: const Icon(Icons.download_rounded, size: 16),
+            label: const Text('Export'),
+          ),
+          TextButton(onPressed: onDone, child: const Text('Done')),
+        ],
       ),
     );
   }
@@ -639,7 +809,23 @@ class SimulationRuleTile extends StatelessWidget {
     this.onDelete,
     this.onDuplicate,
     this.onShowRequests,
+    this.onExport,
+    this.onFix,
+    this.selected,
+    this.highlighted = false,
   });
+
+  /// Exports the rule.
+  final VoidCallback? onExport;
+
+  /// Opens the rule at what needs attention after an import.
+  final VoidCallback? onFix;
+
+  /// Whether the row is picked; null outside selection mode.
+  final bool? selected;
+
+  /// Briefly marks a rule just imported.
+  final bool highlighted;
 
   /// The rule.
   final DioLensSimulationRule rule;
@@ -675,8 +861,19 @@ class SimulationRuleTile extends StatelessWidget {
       'QUERY' => theme.methodQuery,
       _ => theme.textFaint,
     };
-    return DecoratedBox(
+    final selecting = selected != null;
+    final attention = [
+      if (rule.redactedValues case final n when n > 0)
+        'Fill in $n redacted ${n == 1 ? 'value' : 'values'}',
+      if (rule.missingFiles.length case final n when n > 0)
+        'Choose $n missing ${n == 1 ? 'file' : 'files'}',
+    ];
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 400),
       decoration: BoxDecoration(
+        color: highlighted || (selected ?? false)
+            ? theme.accent.withValues(alpha: 0.08)
+            : null,
         border: Border(bottom: BorderSide(color: theme.border)),
       ),
       child: InkWell(
@@ -690,11 +887,18 @@ class SimulationRuleTile extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    DioLensSwitch(
-                      value: rule.enabled,
-                      semanticLabel: '${rule.name} enabled',
-                      onChanged: onEnabled,
-                    ),
+                    if (selecting)
+                      Checkbox(
+                        value: selected,
+                        semanticLabel: 'Select ${rule.name}',
+                        onChanged: (_) => onTap(),
+                      )
+                    else
+                      DioLensSwitch(
+                        value: rule.enabled,
+                        semanticLabel: '${rule.name} enabled',
+                        onChanged: onEnabled,
+                      ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -759,6 +963,39 @@ class SimulationRuleTile extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (attention.isNotEmpty && !selecting)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: InkWell(
+                      onTap: onFix,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 15,
+                            color: theme.warning,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              attention.join(' · '),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: theme.warning,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 16,
+                            color: theme.warning,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -771,30 +1008,38 @@ class SimulationRuleTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (onDelete case final onDelete?)
+                    if (!selecting) ...[
+                      if (onDelete case final onDelete?)
+                        _RowButton(
+                          icon: Icons.delete_outline_rounded,
+                          tooltip: 'Delete ${rule.name}',
+                          onTap: onDelete,
+                          danger: true,
+                        ),
                       _RowButton(
-                        icon: Icons.delete_outline_rounded,
-                        tooltip: 'Delete ${rule.name}',
-                        onTap: onDelete,
-                        danger: true,
+                        icon: Icons.edit_outlined,
+                        tooltip: 'Edit ${rule.name}',
+                        onTap: onTap,
                       ),
-                    _RowButton(
-                      icon: Icons.edit_outlined,
-                      tooltip: 'Edit ${rule.name}',
-                      onTap: onTap,
-                    ),
-                    if (onDuplicate case final onDuplicate?)
-                      _RowButton(
-                        icon: Icons.copy_rounded,
-                        tooltip: 'Duplicate ${rule.name}',
-                        onTap: onDuplicate,
-                      ),
-                    if (onShowRequests case final onShowRequests?)
-                      _RowButton(
-                        icon: Icons.list_rounded,
-                        tooltip: 'Show requests simulated by ${rule.name}',
-                        onTap: onShowRequests,
-                      ),
+                      if (onDuplicate case final onDuplicate?)
+                        _RowButton(
+                          icon: Icons.copy_rounded,
+                          tooltip: 'Duplicate ${rule.name}',
+                          onTap: onDuplicate,
+                        ),
+                      if (onShowRequests case final onShowRequests?)
+                        _RowButton(
+                          icon: Icons.list_rounded,
+                          tooltip: 'Show requests simulated by ${rule.name}',
+                          onTap: onShowRequests,
+                        ),
+                      if (onExport case final onExport?)
+                        _RowButton(
+                          icon: Icons.download_rounded,
+                          tooltip: 'Export ${rule.name}',
+                          onTap: onExport,
+                        ),
+                    ],
                   ],
                 ),
               ],

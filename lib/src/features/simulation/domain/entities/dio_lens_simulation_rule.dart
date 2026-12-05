@@ -1,4 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+
+import 'dio_lens_request_rewrite.dart';
+import 'dio_lens_simulated_body.dart';
+
+export 'dio_lens_request_rewrite.dart';
+export 'dio_lens_simulated_body.dart';
 
 /// What a simulation rule does to a matching request.
 enum DioLensSimulationBehavior {
@@ -61,29 +69,6 @@ enum DioLensMalformedBody {
 
   /// An HTML error page where JSON was expected.
   html,
-}
-
-/// The body type of a made-up response.
-enum DioLensSimulatedBodyType {
-  /// No body.
-  none,
-
-  /// `application/json`.
-  json,
-
-  /// `text/plain`.
-  text,
-
-  /// `text/html`.
-  html;
-
-  /// The `Content-Type` sent with this body; null for [none].
-  String? get contentType => switch (this) {
-    none => null,
-    json => 'application/json; charset=utf-8',
-    text => 'text/plain; charset=utf-8',
-    html => 'text/html; charset=utf-8',
-  };
 }
 
 /// How a header edit changes a header.
@@ -512,6 +497,9 @@ class DioLensSimulationRule {
     this.responseHeaders = const [],
     this.bodyType = DioLensSimulatedBodyType.none,
     this.body = '',
+    this.formFields = const [],
+    this.bodyFile,
+    this.request = const DioLensRequestRewrite(),
     this.networkFailure = DioLensNetworkFailure.connectionTimeout,
     this.waitForTimeout = true,
     this.malformedBody = DioLensMalformedBody.invalidJson,
@@ -548,10 +536,12 @@ class DioLensSimulationRule {
   factory DioLensSimulationRule.mockResponse({
     required String id,
     required DioLensSimulationMatch match,
-    required String body,
+    String body = '',
     int statusCode = 200,
     String? name,
     DioLensSimulatedBodyType bodyType = DioLensSimulatedBodyType.json,
+    List<DioLensFormField> formFields = const [],
+    DioLensFormFile? bodyFile,
     List<DioLensHeaderEdit> responseHeaders = const [],
     DioLensSimulationDelay? delay,
   }) => DioLensSimulationRule(
@@ -562,7 +552,30 @@ class DioLensSimulationRule {
     statusCode: statusCode,
     bodyType: bodyType,
     body: body,
+    formFields: formFields,
+    bodyFile: bodyFile,
     responseHeaders: responseHeaders,
+    delay: delay,
+  );
+
+  /// A rule that calls the server for real after changing the request:
+  /// redirecting it, rewriting its path, query, headers, body or method.
+  factory DioLensSimulationRule.rewrite({
+    required String id,
+    required DioLensSimulationMatch match,
+    required DioLensRequestRewrite request,
+    String? name,
+    int? statusCode,
+    List<DioLensHeaderEdit> responseHeaders = const [],
+    DioLensSimulationDelay? delay,
+  }) => DioLensSimulationRule(
+    id: id,
+    name: name ?? match.label,
+    match: match,
+    behavior: DioLensSimulationBehavior.realResponse,
+    statusCode: statusCode,
+    responseHeaders: responseHeaders,
+    request: request,
     delay: delay,
   );
 
@@ -592,6 +605,22 @@ class DioLensSimulationRule {
         DioLensSimulatedBodyType.none,
       ),
       body: json['body'] as String? ?? '',
+      formFields: [
+        for (final f in json['form_fields'] as List? ?? const [])
+          DioLensFormField.fromJson((f as Map).cast<String, dynamic>()),
+      ],
+      bodyFile: switch (json['body_file']) {
+        final Map<dynamic, dynamic> f => DioLensFormFile.fromJson(
+          f.cast<String, dynamic>(),
+        ),
+        _ => null,
+      },
+      request: switch (json['request']) {
+        final Map<dynamic, dynamic> r => DioLensRequestRewrite.fromJson(
+          r.cast<String, dynamic>(),
+        ),
+        _ => const DioLensRequestRewrite(),
+      },
       networkFailure: _enumByName(
         DioLensNetworkFailure.values,
         json['network_failure'],
@@ -623,6 +652,28 @@ class DioLensSimulationRule {
     );
   }
 
+  /// Reads rules from an export made by Dio Lens (or a plain JSON list of
+  /// rules), e.g. a file kept in the app's assets to seed `DioLens.init`.
+  /// Throws a [FormatException] when [json] is not one.
+  static List<DioLensSimulationRule> listFromJson(String json) {
+    final Object? data;
+    try {
+      data = jsonDecode(json);
+    } on FormatException catch (e) {
+      throw FormatException('Invalid JSON: ${e.message}');
+    }
+    final list = switch (data) {
+      {'kind': 'dio_lens.simulations', 'rules': final List<dynamic> rules} =>
+        rules,
+      final List<dynamic> rules => rules,
+      _ => throw const FormatException('Not a Dio Lens simulations file'),
+    };
+    return [
+      for (final r in list)
+        if (r is Map) DioLensSimulationRule.fromJson(r.cast<String, dynamic>()),
+    ];
+  }
+
   /// Unique id.
   final String id;
 
@@ -649,8 +700,74 @@ class DioLensSimulationRule {
   /// Body type of a made-up response (HTTP error or mock response).
   final DioLensSimulatedBodyType bodyType;
 
-  /// Body of a made-up response.
+  /// Text of a made-up JSON, text or HTML body.
   final String body;
+
+  /// Fields of a made-up URL-encoded or multipart body.
+  final List<DioLensFormField> formFields;
+
+  /// The file of a made-up [DioLensSimulatedBodyType.file] body.
+  final DioLensFormFile? bodyFile;
+
+  /// Changes to the request before it is sent; only used when the server is
+  /// called ([callsServer]).
+  final DioLensRequestRewrite request;
+
+  /// The made-up response body as one value.
+  DioLensSimulatedBody get responseBody => DioLensSimulatedBody(
+    type: bodyType,
+    text: body,
+    fields: formFields,
+    file: bodyFile,
+  );
+
+  /// Total size of the files the rule holds, in bytes.
+  int get fileBytes => responseBody.fileBytes + (request.body?.fileBytes ?? 0);
+
+  /// The rule without data its settings don't use: body parts of another
+  /// body type, and values of Remove edits.
+  DioLensSimulationRule get trimmed {
+    List<DioLensHeaderEdit> edits(List<DioLensHeaderEdit> list) => [
+      for (final e in list)
+        e.op == DioLensHeaderOp.remove ? e.copyWith(value: '') : e,
+    ];
+    final body = responseBody.trimmed;
+    return copyWith(
+      body: body.text,
+      formFields: body.fields,
+      bodyFile: body.file,
+      clearBodyFile: body.file == null,
+      responseHeaders: edits(responseHeaders),
+      request: request.copyWith(
+        headers: edits(request.headers),
+        query: edits(request.query),
+        body: request.body?.trimmed,
+      ),
+    );
+  }
+
+  /// Names of files whose content is missing (after an import without
+  /// files).
+  List<String> get missingFiles => [
+    ...responseBody.missingFiles,
+    ...?request.body?.missingFiles,
+  ];
+
+  /// How many header and query values were exported as `[REDACTED]` and must
+  /// be filled in.
+  int get redactedValues =>
+      [...responseHeaders, ...request.headers, ...request.query]
+          .where(
+            (e) => e.op != DioLensHeaderOp.remove && e.value == redactedValue,
+          )
+          .length;
+
+  /// Placeholder of a value masked on export.
+  static const String redactedValue = '[REDACTED]';
+
+  /// Whether the rule needs editing before it can be turned on: redacted
+  /// values or missing files from an import.
+  bool get needsAttention => redactedValues > 0 || missingFiles.isNotEmpty;
 
   /// How a [DioLensSimulationBehavior.networkFailure] fails.
   final DioLensNetworkFailure networkFailure;
@@ -699,6 +816,7 @@ class DioLensSimulationRule {
       behavior != DioLensSimulationBehavior.realResponse ||
       delay != null ||
       statusCode != null ||
+      !request.isEmpty ||
       responseHeaders.any((e) => e.enabled && e.name.trim().isNotEmpty);
 
   /// A copy with the given fields replaced; [clearStatusCode],
@@ -714,6 +832,10 @@ class DioLensSimulationRule {
     List<DioLensHeaderEdit>? responseHeaders,
     DioLensSimulatedBodyType? bodyType,
     String? body,
+    List<DioLensFormField>? formFields,
+    DioLensFormFile? bodyFile,
+    bool clearBodyFile = false,
+    DioLensRequestRewrite? request,
     DioLensNetworkFailure? networkFailure,
     bool? waitForTimeout,
     DioLensMalformedBody? malformedBody,
@@ -735,6 +857,9 @@ class DioLensSimulationRule {
     responseHeaders: responseHeaders ?? this.responseHeaders,
     bodyType: bodyType ?? this.bodyType,
     body: body ?? this.body,
+    formFields: formFields ?? this.formFields,
+    bodyFile: clearBodyFile ? null : bodyFile ?? this.bodyFile,
+    request: request ?? this.request,
     networkFailure: networkFailure ?? this.networkFailure,
     waitForTimeout: waitForTimeout ?? this.waitForTimeout,
     malformedBody: malformedBody ?? this.malformedBody,
@@ -747,8 +872,9 @@ class DioLensSimulationRule {
     sourceRequestId: sourceRequestId ?? this.sourceRequestId,
   );
 
-  /// JSON for storage and export.
-  Map<String, dynamic> toJson() => {
+  /// JSON for storage and export; without [withBytes] file contents are
+  /// left out and the files marked missing.
+  Map<String, dynamic> toJson({bool withBytes = true}) => {
     'id': id,
     'name': name,
     'enabled': enabled,
@@ -759,6 +885,13 @@ class DioLensSimulationRule {
       'response_headers': [for (final e in responseHeaders) e.toJson()],
     if (bodyType != DioLensSimulatedBodyType.none) 'body_type': bodyType.name,
     if (body.isNotEmpty) 'body': body,
+    if (formFields.isNotEmpty)
+      'form_fields': [
+        for (final f in formFields) f.toJson(withBytes: withBytes),
+      ],
+    if (bodyFile != null) 'body_file': bodyFile!.toJson(withBytes: withBytes),
+    if (request.toJson().isNotEmpty)
+      'request': request.toJson(withBytes: withBytes),
     'network_failure': networkFailure.name,
     'wait_for_timeout': waitForTimeout,
     'malformed_body': malformedBody.name,
@@ -783,6 +916,9 @@ class DioLensSimulationRule {
       listEquals(other.responseHeaders, responseHeaders) &&
       other.bodyType == bodyType &&
       other.body == body &&
+      listEquals(other.formFields, formFields) &&
+      other.bodyFile == bodyFile &&
+      other.request == request &&
       other.networkFailure == networkFailure &&
       other.waitForTimeout == waitForTimeout &&
       other.malformedBody == malformedBody &&
@@ -805,6 +941,9 @@ class DioLensSimulationRule {
     Object.hashAll(responseHeaders),
     bodyType,
     body,
+    Object.hashAll(formFields),
+    bodyFile,
+    request,
     networkFailure,
     waitForTimeout,
     malformedBody,

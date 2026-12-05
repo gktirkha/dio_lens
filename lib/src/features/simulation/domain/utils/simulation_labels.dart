@@ -1,3 +1,4 @@
+import '../../../../core/utils/format_utils.dart';
 import '../entities/dio_lens_simulation_rule.dart';
 
 /// Reason phrases of common status codes.
@@ -171,6 +172,21 @@ List<String> simulationChips(DioLensSimulationRule rule) {
     case DioLensSimulationBehavior.realResponse:
       if (status != null) chips.add('$status');
   }
+  if (rule.callsServer) {
+    final rw = rule.request;
+    if (rw.redirects) chips.add('→ ${rw.redirectHost.split('.').first}');
+    if (rw.path.isActive) chips.add('Path');
+    for (final e in enabledEdits(rw.headers)) {
+      chips.add(e.op == DioLensHeaderOp.remove ? '− ${e.name}' : '+ ${e.name}');
+    }
+    for (final e in enabledEdits(rw.query)) {
+      chips.add(
+        e.op == DioLensHeaderOp.remove ? '− ${e.name}' : '${e.name}=${e.value}',
+      );
+    }
+    if (rw.body != null) chips.add('Body');
+    if (rw.method case final m? when m.isNotEmpty) chips.add(m);
+  }
   if (rule.delay case final delay?) chips.add('+${delayLabel(delay)}');
   if (chips.isEmpty) {
     final edits = enabledEdits(rule.responseHeaders).length;
@@ -203,6 +219,7 @@ String ruleMetaLine(DioLensSimulationRule rule, {DateTime? now}) {
       'next ${rule.limit.remaining} only',
     if (rule.limit.mode == DioLensSimulationLimitMode.percent)
       '${rule.limit.percent}% of requests',
+    if (rule.fileBytes > 0) FormatUtils.bytes(rule.fileBytes),
   ];
   return bits.join(' · ');
 }

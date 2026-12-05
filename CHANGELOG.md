@@ -1,3 +1,47 @@
+## 3.2.0
+
+- **Form and file bodies.** Mock responses can return a URL-encoded or
+  multipart form, edited as Postman-style rows (enable, key, Text or File,
+  value, description, reorder, duplicate, bulk edit), or a raw file with an
+  image preview and an editable `Content-Type`. One key can hold several
+  files, sent as separate parts; repeated file rows can be merged.
+- **Change the request.** A rule that calls the server can redirect it to
+  another scheme, host and port, rewrite its path (a prefix, or the whole
+  path with `$1` captures), set, add or remove query parameters and request
+  headers, replace the body (any body type) or change the method. The editor
+  shows the original and the sent URL side by side.
+  - The captured request stays as the app made it; a "Sent as" block in the
+    Overview tab and an Original/Sent switch on the Request tab show what
+    went out. Exports and shares mask it like the original.
+  - Console logs name the host of a redirect:
+    `[simulated: Use staging → staging.example.com]`.
+- **Import and export of rules.**
+  - Export one rule (from its row), the selected rules (new selection mode)
+    or all of them: Save file through `onExport`, Copy JSON, or Share through
+    `onShare`, with or without file contents. Redacted header and query
+    values are written as `[REDACTED]`.
+  - Import by pasting JSON or choosing a file, then preview every rule (new,
+    replaces, same, invalid with a reason), pick what to import, choose
+    Replace, Keep both or Skip for existing rules, and replace hosts.
+    Imported rules arrive off unless turned on.
+  - Rules with redacted values or missing files are marked "needs
+    attention", stay off, and open at the problem from the Simulations tab.
+- **Files come from the app.** New `DioLens.init(onPickFile:)` callback
+  (`DioLensFilePicker`, `DioLensFilePickRequest`, `DioLensPickedFile`); Dio
+  Lens adds no picker dependency. Without it, picking is disabled with a
+  note. `maxSimulationFileBytes` (5 MB by default) limits each file; larger
+  ones are refused and listed.
+- New API: `DioLens.exportSimulations`, `DioLens.importSimulations`
+  (`DioLensImportConflict`, `DioLensImportResult`),
+  `DioLensSimulationRule.listFromJson` and `.rewrite`,
+  `DioLensRequestRewrite`, `DioLensPathRewrite`, `DioLensSimulatedBody`,
+  `DioLensFormField`, `DioLensFormFile`. `DioLensSimulatedBodyType` gains
+  `urlEncoded`, `multipart` and `file`. `DioLensExportFile` gains `kind` and
+  `ruleCount`.
+- The JSON body editor no longer offers "Use captured response".
+- Saving a rule drops data its settings don't use: body parts of another
+  body type, and the values of Remove edits.
+
 ## 3.1.0
 
 - **API simulation.** Fake what an API returns, without touching the

@@ -315,13 +315,20 @@ class DioLensConsoleLogger {
     return result;
   }
 
-  /// `[simulated: Users down] ` when a simulation rule answered.
+  /// `[simulated: Users down] ` when a simulation rule answered, with the
+  /// host it went to when redirected: `[simulated: Use staging → staging…]`.
   static String _simulated(RequestOptions options) =>
       switch (options.extra[DioLensSimulationAdapter.extraKey]) {
         final RequestSimulationEntity simulation =>
-          '[simulated: ${simulation.ruleName}] ',
+          '[simulated: ${simulation.ruleName}'
+              '${_redirect(options, simulation.sentAs)}] ',
         _ => '',
       };
+
+  static String _redirect(RequestOptions options, RequestSentAsEntity? sent) =>
+      sent == null || sent.uri.host == options.uri.host
+      ? ''
+      : ' → ${sent.uri.host}';
 
   int _calculateTimeDifference(Map<String, dynamic> extra) {
     final triggerTime = extra[_timeStampKey];

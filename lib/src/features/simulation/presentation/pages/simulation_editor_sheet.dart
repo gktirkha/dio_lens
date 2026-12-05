@@ -13,11 +13,12 @@ import '../../../settings/presentation/widgets/settings_widgets.dart';
 import '../../data/dio_lens_simulation_store.dart';
 import '../../domain/entities/dio_lens_simulation_rule.dart';
 import '../../domain/utils/simulation_labels.dart';
+import '../widgets/simulation_body_editor.dart';
 import '../widgets/simulation_editor_fields.dart';
+import '../widgets/simulation_request_section.dart';
 import '../widgets/simulation_widgets.dart';
 
-/// The request a new rule starts from: its method, host, path and query, and
-/// its response body for "Use captured response".
+/// The request a new rule starts from: its method, host, path and query.
 @immutable
 class SimulationSeed {
   /// Creates a seed.
@@ -26,8 +27,8 @@ class SimulationSeed {
     required this.host,
     required this.path,
     this.query = '',
+    this.scheme = 'https',
     this.requestId,
-    this.capturedBody,
   });
 
   /// The seed of a captured request.
@@ -37,18 +38,8 @@ class SimulationSeed {
         host: request.host,
         path: request.path,
         query: request.query ?? '',
+        scheme: request.uri.scheme.isEmpty ? 'https' : request.uri.scheme,
         requestId: request.id,
-        capturedBody: switch (request.responseBody) {
-          null => null,
-          final String text => text,
-          final Object json => () {
-            try {
-              return const JsonEncoder.withIndent('  ').convert(json);
-            } catch (_) {
-              return null;
-            }
-          }(),
-        },
       );
 
   /// The seed of an existing rule's match.
@@ -74,11 +65,19 @@ class SimulationSeed {
   /// Query without `?`.
   final String query;
 
+  /// `https` or `http`.
+  final String scheme;
+
   /// Id of the captured request.
   final String? requestId;
 
-  /// The captured response body, as text.
-  final String? capturedBody;
+  /// The request URL.
+  Uri get uri => Uri(
+    scheme: scheme,
+    host: host,
+    path: path,
+    query: query.isEmpty ? null : query,
+  );
 }
 
 /// Opens the rule editor over the current Dio Lens page: [rule] to edit it,
@@ -308,6 +307,10 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
           _draft.behavior != behavior) {
         d = d.copyWith(clearStatusCode: true);
       }
+      if (behavior == DioLensSimulationBehavior.httpError &&
+          !d.bodyType.isText) {
+        d = d.copyWith(bodyType: DioLensSimulatedBodyType.none);
+      }
       if (behavior == DioLensSimulationBehavior.mockResponse &&
           d.bodyType == DioLensSimulatedBodyType.none) {
         d = d.copyWith(bodyType: DioLensSimulatedBodyType.json);
@@ -323,14 +326,14 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
       return 'Type a status code from 100 to 599';
     }
     if (!_draft.changesSomething) {
-      return 'Change the status, a header or add a delay';
+      return 'Change the request, the status, a header or add a delay';
     }
     return null;
   }
 
   void _save() {
     if (_problem != null) return;
-    final rule = _draft.copyWith(
+    final rule = _draft.trimmed.copyWith(
       name: _draft.name.trim().isEmpty
           ? _defaultName(_draft.match)
           : _draft.name.trim(),
@@ -374,17 +377,62 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
         _draft.behavior == DioLensSimulationBehavior.networkFailure) {
       return const {};
     }
-    final malformed =
-        _draft.behavior == DioLensSimulationBehavior.malformedBody;
-    final body = malformed
-        ? malformedBodyLabel(_draft.malformedBody).body
-        : _draft.body;
-    final type = malformed
-        ? (_draft.malformedBody == DioLensMalformedBody.html
-              ? 'text/html; charset=utf-8'
-              : 'application/json; charset=utf-8')
-        : _draft.bodyType.contentType;
-    return {'Content-Type': ?type, 'Content-Length': '${utf8Length(body)}'};
+    if (_draft.behavior == DioLensSimulationBehavior.malformedBody) {
+      return {
+        'Content-Type': _draft.malformedBody == DioLensMalformedBody.html
+            ? 'text/html; charset=utf-8'
+            : 'application/json; charset=utf-8',
+        'Content-Length':
+            '${utf8Length(malformedBodyLabel(_draft.malformedBody).body)}',
+      };
+    }
+    final body = _draft.responseBody;
+    final type = switch (body.type) {
+      DioLensSimulatedBodyType.file => body.file?.contentType,
+      DioLensSimulatedBodyType.multipart =>
+        'multipart/form-data; boundary=<generated>',
+      _ => body.type.contentType,
+    };
+    final length = switch (body.type) {
+      DioLensSimulatedBodyType.none => '0',
+      DioLensSimulatedBodyType.file => '${body.file?.size ?? 0}',
+      DioLensSimulatedBodyType.multipart => 'set when sent',
+      DioLensSimulatedBodyType.urlEncoded =>
+        '${utf8Length(body.sentFields.where((f) => !f.isFile).map((f) => '${Uri.encodeQueryComponent(f.key)}=${Uri.encodeQueryComponent(f.value)}').join('&'))}',
+      _ => '${utf8Length(body.text)}',
+    };
+    return {'Content-Type': ?type, 'Content-Length': length};
+  }
+
+  List<String> get _hostSuggestions {
+    final hosts = <String>[];
+    for (final r in widget.store.state.value.rules) {
+      for (final h in [r.match.host, r.request.redirectHost]) {
+        if (h.isNotEmpty && !hosts.contains(h)) hosts.add(h);
+      }
+    }
+    return hosts;
+  }
+
+  String _template(DioLensSimulatedBodyType type) {
+    final status = _draft.statusCode ?? 500;
+    final reason = statusReason(status);
+    return switch (type) {
+      DioLensSimulatedBodyType.json =>
+        const JsonEncoder.withIndent('  ').convert({
+          'error': {
+            'code': reason
+                .toUpperCase()
+                .replaceAll(RegExp('[^A-Z]+'), '_')
+                .replaceAll(RegExp(r'^_|_$'), ''),
+            'message': reason,
+          },
+        }),
+      DioLensSimulatedBodyType.text => '$status $reason',
+      DioLensSimulatedBodyType.html =>
+        '<html><body><h1>$status $reason</h1></body></html>',
+      _ => '',
+    };
   }
 
   static int utf8Length(String s) => const Utf8Encoder().convert(s).length;
@@ -477,6 +525,10 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_attention case final note?) ...[
+            const SizedBox(height: 8),
+            SimulationNote(note, warning: true),
+          ],
           const SimulationFieldLabel('Rule name'),
           TextField(
             controller: _name,
@@ -594,6 +646,18 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
               style: TextStyle(fontSize: 11.5, color: theme.textFaint),
             ),
           ),
+          const SizedBox(height: 12),
+          SimulationRequestSection(
+            rewrite: d.request,
+            original: (_seed ?? SimulationSeed.fromMatch(d.match)).uri,
+            method: _seed?.method ?? 'GET',
+            pathPattern: d.match.path,
+            madeUp: !d.callsServer,
+            hostSuggestions: _hostSuggestions,
+            tools: widget.store.tools,
+            onChanged: (rw) =>
+                setState(() => _draft = _draft.copyWith(request: rw)),
+          ),
           const SimulationSectionLabel('What happens'),
           _BehaviorGrid(selected: d.behavior, onChanged: _setBehavior),
           if (network) ..._networkPanel(theme) else ..._responsePanel(),
@@ -608,6 +672,18 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
         ],
       ),
     );
+  }
+
+  String? get _attention {
+    final redacted = _draft.redactedValues;
+    final missing = _draft.missingFiles.length;
+    final bits = [
+      if (redacted > 0)
+        'Fill in $redacted redacted ${redacted == 1 ? 'value' : 'values'}',
+      if (missing > 0)
+        'Choose $missing missing ${missing == 1 ? 'file' : 'files'}',
+    ];
+    return bits.isEmpty ? null : '${bits.join(' · ')} from the import.';
   }
 
   String _matchCount() {
@@ -737,12 +813,33 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
         const SimulationFieldLabel('Response body'),
         SimulationBodyEditor(
           key: ValueKey(('body', d.behavior)),
-          type: d.bodyType,
-          text: d.body,
-          allowNone: d.behavior == DioLensSimulationBehavior.httpError,
-          captured: _seed?.capturedBody,
-          onChanged: (type, text) => setState(
-            () => _draft = _draft.copyWith(bodyType: type, body: text),
+          body: d.responseBody,
+          tools: widget.store.tools,
+          segmented: d.behavior == DioLensSimulationBehavior.httpError,
+          types: d.behavior == DioLensSimulationBehavior.httpError
+              ? const [
+                  DioLensSimulatedBodyType.none,
+                  DioLensSimulatedBodyType.json,
+                  DioLensSimulatedBodyType.text,
+                  DioLensSimulatedBodyType.html,
+                ]
+              : const [
+                  DioLensSimulatedBodyType.json,
+                  DioLensSimulatedBodyType.text,
+                  DioLensSimulatedBodyType.html,
+                  DioLensSimulatedBodyType.urlEncoded,
+                  DioLensSimulatedBodyType.multipart,
+                  DioLensSimulatedBodyType.file,
+                ],
+          templateFor: _template,
+          onChanged: (b) => setState(
+            () => _draft = _draft.copyWith(
+              bodyType: b.type,
+              body: b.text,
+              formFields: b.fields,
+              bodyFile: b.file,
+              clearBodyFile: b.file == null,
+            ),
           ),
         ),
       ],
