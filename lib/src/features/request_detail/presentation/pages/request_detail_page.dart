@@ -153,7 +153,12 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
   }
 
   void _simulate(RequestDetailEntity request, DioLensSimulationStore store) {
-    final rule = store.ruleFor(request.method, request.uri, ignorePause: true);
+    final rule = store.ruleFor(
+      request.method,
+      request.uri,
+      ignorePause: true,
+      client: request.clientName,
+    );
     showSimulationEditor(
       context,
       store: store,
@@ -174,6 +179,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       request.method,
       request.uri,
       ignorePause: true,
+      client: request.clientName,
     );
     final recorded = request.simulation;
     return _DetailBody(

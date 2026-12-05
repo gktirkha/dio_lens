@@ -162,6 +162,7 @@ class DioLensSimulationMatch {
     this.path = anyPath,
     this.query,
     this.treatIdsAsWildcards = false,
+    this.client,
   });
 
   /// One request exactly: [method], [host], [path] and [query].
@@ -202,6 +203,7 @@ class DioLensSimulationMatch {
         path: json['path'] as String? ?? anyPath,
         query: json['query'] as String?,
         treatIdsAsWildcards: json['ids'] as bool? ?? false,
+        client: json['client'] as String?,
       );
 
   /// Matches every method.
@@ -226,8 +228,16 @@ class DioLensSimulationMatch {
   /// shown in the editor; [path] already holds the wildcards.
   final bool treatIdsAsWildcards;
 
-  /// Whether a request with [method], [uri] matches.
-  bool matches(String method, Uri uri) {
+  /// Name of the client to match, as given to `DioLensInterceptor(name:)`;
+  /// null or empty matches every client.
+  final String? client;
+
+  bool get _hasClient => client != null && client!.trim().isNotEmpty;
+
+  /// Whether a request with [method], [uri], made by the client named
+  /// [client], matches.
+  bool matches(String method, Uri uri, {String? client}) {
+    if (_hasClient && this.client!.trim() != client) return false;
     if (host.isEmpty || host.toLowerCase() != uri.host.toLowerCase()) {
       return false;
     }
@@ -261,12 +271,18 @@ class DioLensSimulationMatch {
       score += 500 - wild * 10 + path.split('/').length;
     }
     if (method != anyMethod) score += 5;
+    if (_hasClient) score += 2;
     return score;
   }
 
   /// Whether a request could match both this and [other].
   bool overlaps(DioLensSimulationMatch other) {
     if (host.toLowerCase() != other.host.toLowerCase()) return false;
+    if (_hasClient &&
+        other._hasClient &&
+        client!.trim() != other.client!.trim()) {
+      return false;
+    }
     if (method != anyMethod &&
         other.method != anyMethod &&
         method != other.method) {
@@ -288,7 +304,8 @@ class DioLensSimulationMatch {
   String get label {
     final p = path == anyPath ? '/*' : path;
     final q = query == null || query!.isEmpty ? '' : '?$query';
-    return '$method $host$p$q';
+    final c = _hasClient ? ' · ${client!.trim()}' : '';
+    return '$method $host$p$q$c';
   }
 
   /// [path] with numeric and UUID segments as `*`.
@@ -311,12 +328,14 @@ class DioLensSimulationMatch {
     String? query,
     bool clearQuery = false,
     bool? treatIdsAsWildcards,
+    String? client,
   }) => DioLensSimulationMatch(
     method: method ?? this.method,
     host: host ?? this.host,
     path: path ?? this.path,
     query: clearQuery ? null : query ?? this.query,
     treatIdsAsWildcards: treatIdsAsWildcards ?? this.treatIdsAsWildcards,
+    client: client ?? this.client,
   );
 
   /// JSON for storage and export.
@@ -326,6 +345,7 @@ class DioLensSimulationMatch {
     'path': path,
     if (query != null) 'query': query,
     if (treatIdsAsWildcards) 'ids': true,
+    if (_hasClient) 'client': client!.trim(),
   };
 
   @override
@@ -335,11 +355,12 @@ class DioLensSimulationMatch {
       other.host == host &&
       other.path == path &&
       other.query == query &&
-      other.treatIdsAsWildcards == treatIdsAsWildcards;
+      other.treatIdsAsWildcards == treatIdsAsWildcards &&
+      other.client == client;
 
   @override
   int get hashCode =>
-      Object.hash(method, host, path, query, treatIdsAsWildcards);
+      Object.hash(method, host, path, query, treatIdsAsWildcards, client);
 }
 
 /// How long a simulated response waits: a fixed time, or a random time in a

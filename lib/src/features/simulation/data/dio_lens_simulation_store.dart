@@ -73,6 +73,19 @@ class DioLensSimulationStore {
 
   int _sequence = 0;
 
+  final ValueNotifier<Set<String>> _clientsWithoutDio = ValueNotifier({});
+
+  /// Names of the clients whose `DioLensInterceptor` was added without its
+  /// Dio, so no rule applies to them; '' is a client without a name.
+  ValueListenable<Set<String>> get clientsWithoutDio => _clientsWithoutDio;
+
+  /// Notes that the client named [name] can't be simulated.
+  void noteClientWithoutDio(String? name) {
+    final key = name ?? '';
+    if (_clientsWithoutDio.value.contains(key)) return;
+    _clientsWithoutDio.value = {..._clientsWithoutDio.value, key};
+  }
+
   /// Current rules and switches; empty until [ready].
   ValueListenable<DioLensSimulationState> get state => _state;
 
@@ -107,12 +120,15 @@ class DioLensSimulationStore {
     String method,
     Uri uri, {
     bool ignorePause = false,
+    String? client,
   }) {
     final s = _state.value;
     if (s.paused && !ignorePause) return null;
     DioLensSimulationRule? best;
     for (final rule in s.rules) {
-      if (!rule.enabled || !rule.match.matches(method, uri)) continue;
+      if (!rule.enabled || !rule.match.matches(method, uri, client: client)) {
+        continue;
+      }
       if (best == null || _beats(rule, best)) best = rule;
     }
     return best;
@@ -140,9 +156,9 @@ class DioLensSimulationStore {
   /// Picks the rule that fires for a request with [method] and [uri], and
   /// counts the hit. Null when simulation is off, nothing matches, or a
   /// percentage limit skipped this request.
-  DioLensSimulationRule? take(String method, Uri uri) {
+  DioLensSimulationRule? take(String method, Uri uri, {String? client}) {
     if (!isAllowed) return null;
-    final rule = ruleFor(method, uri);
+    final rule = ruleFor(method, uri, client: client);
     if (rule == null) return null;
     final limit = rule.limit;
     if (limit.mode == DioLensSimulationLimitMode.percent &&

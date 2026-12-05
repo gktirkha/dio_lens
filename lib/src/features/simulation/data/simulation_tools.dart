@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../../core/dio_lens_version.dart';
 import '../../export/domain/entities/dio_lens_export_file.dart';
 import '../../../core/enums/export_format.dart';
+import '../../settings/domain/entities/dio_lens_settings.dart';
 import '../../share/domain/entities/dio_lens_share_content.dart';
 import '../domain/entities/dio_lens_file_pick.dart';
 import '../domain/entities/dio_lens_simulation_rule.dart';
@@ -19,7 +20,12 @@ class SimulationTools {
     this.onShare,
     this.redactHeader,
     this.redactQuery,
+    this.settings,
   });
+
+  /// The current settings: header suggestions, and what is masked on
+  /// screen.
+  final DioLensSettings Function()? settings;
 
   /// The default of [maxFileBytes]: 5 MB.
   static const int defaultMaxFileBytes = 5 * 1024 * 1024;

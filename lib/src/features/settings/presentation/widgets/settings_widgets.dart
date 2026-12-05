@@ -492,8 +492,8 @@ InputDecoration settingsInputDecoration(
   );
 }
 
-/// Comma-separated list of keys, stored lower case; saves shortly after typing
-/// stops.
+/// Comma-separated list of keys, stored lower case unless [lowerCase] is
+/// false; saves shortly after typing stops.
 class SettingsKeyListField extends StatefulWidget {
   /// Creates the field.
   const SettingsKeyListField({
@@ -502,7 +502,11 @@ class SettingsKeyListField extends StatefulWidget {
     required this.keys,
     required this.hint,
     required this.onChanged,
+    this.lowerCase = true,
   });
+
+  /// Whether keys are stored lower case.
+  final bool lowerCase;
 
   /// Label above the field.
   final String label;
@@ -526,9 +530,11 @@ class _SettingsKeyListFieldState extends State<SettingsKeyListField> {
   );
   final Debouncer _debouncer = Debouncer(const Duration(milliseconds: 400));
 
-  static List<String> _parse(String text) => [
+  List<String> _parse(String text) => [
     for (final part in text.split(','))
-      if (part.trim().toLowerCase() case final key when key.isNotEmpty) key,
+      if ((widget.lowerCase ? part.trim().toLowerCase() : part.trim())
+          case final key when key.isNotEmpty)
+        key,
   ];
 
   @override

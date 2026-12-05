@@ -154,19 +154,60 @@ class SimulationTextEditor extends StatefulWidget {
   State<SimulationTextEditor> createState() => _SimulationTextEditorState();
 }
 
+/// Where a JSON text fails to parse; null when it parses or is empty.
+({int line, int column, String message})? jsonErrorOf(String text) {
+  if (text.trim().isEmpty) return null;
+  try {
+    jsonDecode(text);
+    return null;
+  } on FormatException catch (e) {
+    final trimmed = text.trimRight().length;
+    final offset = (e.offset ?? trimmed).clamp(0, text.length);
+    final before = text.substring(0, offset).split('\n');
+    final line = before.length, column = before.last.length + 1;
+    final atEnd = offset >= trimmed;
+    return (
+      line: line,
+      column: column,
+      message:
+          '${atEnd ? 'Unexpected end of input' : 'Unexpected token'} '
+          'at line $line, column $column',
+    );
+  }
+}
+
 class _SimulationTextEditorState extends State<SimulationTextEditor> {
   TextEditingController get _text => widget.controller;
+  final ScrollController _horizontal = ScrollController();
 
-  String? get _jsonError {
-    if (widget.type != DioLensSimulatedBodyType.json) return null;
-    final text = _text.text.trim();
-    if (text.isEmpty) return null;
-    try {
-      jsonDecode(text);
-      return null;
-    } on FormatException catch (e) {
-      return e.message;
-    }
+  static const double _fontSize = 12.5;
+  static const double _lineHeight = 1.45;
+
+  @override
+  void dispose() {
+    _horizontal.dispose();
+    super.dispose();
+  }
+
+  ({int line, int column, String message})? get _jsonError =>
+      widget.type == DioLensSimulatedBodyType.json
+      ? jsonErrorOf(_text.text)
+      : null;
+
+  void _validate() {
+    final error = _jsonError;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            _text.text.trim().isEmpty
+                ? 'The body is empty'
+                : error?.message ?? 'Valid JSON',
+          ),
+          duration: const Duration(milliseconds: 1600),
+        ),
+      );
   }
 
   @override
@@ -174,6 +215,27 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
     final theme = DioLensTheme.of(context);
     final error = _jsonError;
     final isJson = widget.type == DioLensSimulatedBodyType.json;
+    final style = theme.monoTextStyle.copyWith(
+      fontSize: _fontSize,
+      height: _lineHeight,
+      color: theme.text,
+    );
+    const strut = StrutStyle(
+      fontSize: _fontSize,
+      height: _lineHeight,
+      forceStrutHeight: true,
+    );
+    final lines = _text.text.split('\n');
+    final shown = lines.length < 6 ? 6 : lines.length;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: lines.reduce((a, b) => a.length >= b.length ? a : b),
+        style: style,
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final textWidth = painter.width + 24;
+    painter.dispose();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -194,6 +256,11 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
                         setState(() {});
                       },
               ),
+              SimulationToolButton(
+                icon: Icons.check_rounded,
+                label: 'Validate',
+                onTap: _validate,
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -206,31 +273,81 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
             ),
             borderRadius: BorderRadius.circular(10),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: TextField(
-            controller: _text,
-            minLines: 5,
-            maxLines: 14,
-            keyboardType: TextInputType.multiline,
-            textDirection: TextDirection.ltr,
-            style: theme.monoTextStyle.copyWith(
-              fontSize: 12.5,
-              height: 1.45,
-              color: theme.text,
-            ),
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              hintText: isJson
-                  ? 'Paste or type JSON'
-                  : 'Type the ${widget.type.label} body',
-            ),
-            onChanged: (t) {
-              widget.onChanged(t);
-              setState(() {});
-            },
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Line numbers, in step with the text: both use the same strut.
+              ExcludeSemantics(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+                  decoration: BoxDecoration(
+                    color: theme.surface3.withValues(alpha: 0.5),
+                    border: BorderDirectional(
+                      end: BorderSide(color: theme.border),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (var n = 1; n <= shown; n++)
+                        Text(
+                          n <= lines.length ? '$n' : '',
+                          strutStyle: strut,
+                          style: style.copyWith(
+                            color: error?.line == n
+                                ? theme.danger
+                                : theme.textFaint,
+                            fontWeight: error?.line == n
+                                ? FontWeight.w700
+                                : null,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    controller: _horizontal,
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: textWidth > box.maxWidth
+                          ? textWidth
+                          : box.maxWidth,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                        child: TextField(
+                          controller: _text,
+                          minLines: 6,
+                          maxLines: null,
+                          keyboardType: TextInputType.multiline,
+                          textDirection: TextDirection.ltr,
+                          strutStyle: strut,
+                          style: style,
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            contentPadding: EdgeInsets.zero,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            hintText: isJson
+                                ? 'Paste or type JSON'
+                                : 'Type the ${widget.type.label} body',
+                          ),
+                          onChanged: (t) {
+                            widget.onChanged(t);
+                            setState(() {});
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         if (isJson && _text.text.trim().isNotEmpty) ...[
@@ -247,7 +364,7 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  error == null ? 'Valid JSON' : 'Invalid JSON: $error',
+                  error == null ? 'Valid JSON' : error.message,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

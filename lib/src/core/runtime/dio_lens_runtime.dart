@@ -108,6 +108,7 @@ class DioLensRuntime {
         q,
         target: DioLensRedactionTarget.external,
       ),
+      settings: () => store.settings.value,
     ),
   );
 

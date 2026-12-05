@@ -647,3 +647,103 @@ class SimulationOverviewBox extends StatelessWidget {
     );
   }
 }
+
+/// A card with a title and a one-line summary that opens to show [child]
+/// in place, e.g. Response headers.
+class SimulationCollapsible extends StatelessWidget {
+  /// Creates the card.
+  const SimulationCollapsible({
+    super.key,
+    required this.title,
+    required this.summary,
+    required this.open,
+    required this.onToggle,
+    required this.child,
+  });
+
+  /// Title.
+  final String title;
+
+  /// Shown under the title.
+  final String summary;
+
+  /// Whether [child] is shown.
+  final bool open;
+
+  /// Opens or closes the card.
+  final VoidCallback onToggle;
+
+  /// The content.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.surface2,
+        border: Border.all(color: theme.border),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            expanded: open,
+            button: true,
+            child: InkWell(
+              onTap: onToggle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: theme.text,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            summary,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: theme.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: open ? 0.25 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        color: theme.textFaint,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: child,
+            ),
+        ],
+      ),
+    );
+  }
+}

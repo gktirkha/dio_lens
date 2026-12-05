@@ -9,6 +9,7 @@ import '../../../../core/widgets/dio_lens_sheet_route.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../../theme/dio_lens_theme_scope.dart';
 import '../../../request_detail/domain/entities/request_detail_entity.dart';
+import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/presentation/widgets/settings_widgets.dart';
 import '../../data/dio_lens_simulation_store.dart';
 import '../../domain/entities/dio_lens_simulation_rule.dart';
@@ -29,6 +30,8 @@ class SimulationSeed {
     this.query = '',
     this.scheme = 'https',
     this.requestId,
+    this.requestHeaders = const {},
+    this.responseHeaders = const {},
   });
 
   /// The seed of a captured request.
@@ -40,6 +43,8 @@ class SimulationSeed {
         query: request.query ?? '',
         scheme: request.uri.scheme.isEmpty ? 'https' : request.uri.scheme,
         requestId: request.id,
+        requestHeaders: request.requestHeaders,
+        responseHeaders: request.responseHeaders,
       );
 
   /// The seed of an existing rule's match.
@@ -67,6 +72,17 @@ class SimulationSeed {
 
   /// `https` or `http`.
   final String scheme;
+
+  /// Headers the app sent; empty without a captured request.
+  final Map<String, String> requestHeaders;
+
+  /// Headers the server answered with; empty without a captured request.
+  final Map<String, String> responseHeaders;
+
+  /// Query parameters, decoded, the last value of each name.
+  Map<String, String> get queryParameters => {
+    for (final (k, v) in DioLensRequestRewrite.queryPairs(uri)) k: v,
+  };
 
   /// Id of the captured request.
   final String? requestId;
@@ -165,6 +181,7 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
   late final TextEditingController _name;
   late final TextEditingController _host;
   late final TextEditingController _path;
+  late final TextEditingController _client;
 
   static const _methods = [
     DioLensSimulationMatch.anyMethod,
@@ -208,6 +225,7 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
     _name = TextEditingController(text: _draft.name);
     _host = TextEditingController(text: _draft.match.host);
     _path = TextEditingController(text: _draft.match.path);
+    _client = TextEditingController(text: _draft.match.client ?? '');
   }
 
   @override
@@ -215,6 +233,7 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
     _name.dispose();
     _host.dispose();
     _path.dispose();
+    _client.dispose();
     super.dispose();
   }
 
@@ -272,6 +291,9 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
   /// Applies [match]. [syncFields] writes it into the Host and Path fields;
   /// false while the user types in them, so their text stays as typed.
   void _setMatch(DioLensSimulationMatch match, {bool syncFields = true}) {
+    if (match.client == null && _draft.match.client != null) {
+      match = match.copyWith(client: _draft.match.client);
+    }
     setState(() {
       _draft = _draft.copyWith(match: match);
       if (!_nameEdited) {
@@ -471,27 +493,14 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
                 ),
               ),
               _Head(
-                title: _headersOpen
-                    ? 'Response headers'
-                    : _isNew
-                    ? 'Simulate'
-                    : _draft.name,
-                subtitle: _headersOpen
-                    ? _draft.name
-                    : _isNew
-                    ? 'New rule'
-                    : 'Edit rule',
+                title: _isNew ? 'Simulate' : _draft.name,
+                subtitle: _isNew ? 'New rule' : 'Edit rule',
                 enabled: _draft.enabled,
-                onBack: _headersOpen
-                    ? () => setState(() => _headersOpen = false)
-                    : null,
-                onEnabled: _headersOpen
-                    ? null
-                    : (v) =>
-                          setState(() => _draft = _draft.copyWith(enabled: v)),
+                onEnabled: (v) =>
+                    setState(() => _draft = _draft.copyWith(enabled: v)),
               ),
-              Flexible(child: _headersOpen ? _headersLayer() : _body(context)),
-              if (!_headersOpen) _footer(context),
+              Flexible(child: _body(context)),
+              _footer(context),
             ],
           ),
         ),
@@ -499,18 +508,73 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
     );
   }
 
-  Widget _headersLayer() => SingleChildScrollView(
-    key: const PageStorageKey('headers'),
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-    child: SimulationHeaderEditor(
-      edits: _draft.responseHeaders,
-      status: _draft.statusCode,
-      madeUp: !_draft.callsServer,
-      autoHeaders: _autoHeaders,
-      onChanged: (edits) =>
-          setState(() => _draft = _draft.copyWith(responseHeaders: edits)),
-    ),
-  );
+  DioLensSettings get _settings =>
+      widget.store.tools.settings?.call() ?? const DioLensSettings();
+
+  bool _uiRedacted(String name) => _settings.isHeaderRedacted(name);
+
+  /// Why a response header edit may not do what is expected.
+  String? _headerWarning(DioLensHeaderEdit e) {
+    if (!e.enabled || e.op == DioLensHeaderOp.remove) return null;
+    final name = e.name.trim().toLowerCase();
+    final d = _draft;
+    final madeUp = !d.callsServer;
+    if (name == 'content-type') {
+      final declared = _kindOf(e.value);
+      final actual = !madeUp
+          ? null
+          : d.behavior == DioLensSimulationBehavior.malformedBody
+          ? (d.malformedBody == DioLensMalformedBody.html ? 'html' : 'json')
+          : _bodyKind(d.bodyType);
+      if (declared != null && actual != null && declared != actual) {
+        return 'Content-Type says ${_kindLabel[declared]} but the body is '
+            '${_kindLabel[actual]}. Fine for testing parse errors.';
+      }
+    }
+    if (name == 'content-length' && madeUp) {
+      final bytes = _autoHeaders['Content-Length'];
+      if (bytes != null &&
+          int.tryParse(bytes) != null &&
+          bytes != e.value.trim()) {
+        return "Content-Length doesn't match the body ($bytes bytes).";
+      }
+    }
+    if (name == 'location') {
+      final status = d.statusCode;
+      if (status == null || (status != 201 && (status < 300 || status > 399))) {
+        return 'Location without a 3xx or 201 status is ignored by most '
+            'clients.';
+      }
+    }
+    return null;
+  }
+
+  static const _kindLabel = {
+    'json': 'JSON',
+    'html': 'HTML',
+    'text': 'text',
+    'urlEncoded': 'a URL-encoded form',
+    'multipart': 'a multipart form',
+  };
+
+  static String? _kindOf(String contentType) {
+    final v = contentType.toLowerCase();
+    if (v.contains('json')) return 'json';
+    if (v.contains('html')) return 'html';
+    if (v.contains('x-www-form')) return 'urlEncoded';
+    if (v.contains('multipart')) return 'multipart';
+    if (v.contains('text/')) return 'text';
+    return null;
+  }
+
+  static String? _bodyKind(DioLensSimulatedBodyType type) => switch (type) {
+    DioLensSimulatedBodyType.json => 'json',
+    DioLensSimulatedBodyType.html => 'html',
+    DioLensSimulatedBodyType.text => 'text',
+    DioLensSimulatedBodyType.urlEncoded => 'urlEncoded',
+    DioLensSimulatedBodyType.multipart => 'multipart',
+    _ => null,
+  };
 
   Widget _body(BuildContext context) {
     final theme = DioLensTheme.of(context);
@@ -638,6 +702,35 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
                 },
               ),
             ),
+            SimulationFieldLabel(
+              'Client name',
+              trailing: Text(
+                'Optional',
+                style: TextStyle(fontSize: 11, color: theme.textFaint),
+              ),
+            ),
+            TextField(
+              controller: _client,
+              textDirection: TextDirection.ltr,
+              style: theme.monoTextStyle.copyWith(fontSize: 13),
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: 'Any client',
+                helperText: 'Matches DioLensInterceptor(name:)',
+              ),
+              onChanged: (v) => setState(
+                () => _draft = _draft.copyWith(
+                  match: DioLensSimulationMatch(
+                    method: _draft.match.method,
+                    host: _draft.match.host,
+                    path: _draft.match.path,
+                    query: _draft.match.query,
+                    treatIdsAsWildcards: _draft.match.treatIdsAsWildcards,
+                    client: v.trim().isEmpty ? null : v.trim(),
+                  ),
+                ),
+              ),
+            ),
           ],
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -655,6 +748,12 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
             madeUp: !d.callsServer,
             hostSuggestions: _hostSuggestions,
             tools: widget.store.tools,
+            requestHeaderSuggestions: headerSuggestions(
+              _settings.suggestedRequestHeaders,
+            ),
+            originalHeaders: _seed?.requestHeaders ?? const {},
+            originalQuery: _seed?.queryParameters ?? const {},
+            isRedacted: _uiRedacted,
             onChanged: (rw) =>
                 setState(() => _draft = _draft.copyWith(request: rw)),
           ),
@@ -802,12 +901,30 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
           ),
       ],
       const SizedBox(height: 10),
-      _NavRow(
+      SimulationCollapsible(
         title: 'Response headers',
-        subtitle: headerCount == 0
+        summary: headerCount == 0
             ? 'Add header'
             : '$headerCount ${headerCount == 1 ? 'header' : 'headers'} changed',
-        onTap: () => setState(() => _headersOpen = true),
+        open: _headersOpen,
+        onToggle: () => setState(() => _headersOpen = !_headersOpen),
+        child: SimulationHeaderEditor(
+          edits: d.responseHeaders,
+          status: d.statusCode,
+          madeUp: !d.callsServer,
+          autoHeaders: _autoHeaders,
+          suggestions: suggestedHeaders(
+            d.statusCode,
+            common: _settings.suggestedResponseHeaders,
+          ),
+          original: d.callsServer
+              ? (_seed?.responseHeaders ?? const {})
+              : const {},
+          isRedacted: _uiRedacted,
+          warningFor: _headerWarning,
+          onChanged: (edits) =>
+              setState(() => _draft = _draft.copyWith(responseHeaders: edits)),
+        ),
       ),
       if (madeUpBody) ...[
         const SimulationFieldLabel('Response body'),
@@ -1103,14 +1220,12 @@ class _Head extends StatelessWidget {
     required this.subtitle,
     required this.enabled,
     required this.onEnabled,
-    this.onBack,
   });
 
   final String title;
   final String subtitle;
   final bool enabled;
   final ValueChanged<bool>? onEnabled;
-  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -1122,14 +1237,6 @@ class _Head extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (onBack case final onBack?) ...[
-            DioLensIconButton(
-              icon: Icons.chevron_left_rounded,
-              tooltip: 'Back to rule',
-              onPressed: onBack,
-            ),
-            const SizedBox(width: 4),
-          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1212,66 +1319,6 @@ class _Disclosure extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NavRow extends StatelessWidget {
-  const _NavRow({
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DioLensTheme.of(context);
-    return Material(
-      color: theme.surface2,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: theme.border),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: theme.text,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 11.5, color: theme.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: theme.textFaint,
-              ),
-            ],
-          ),
         ),
       ),
     );

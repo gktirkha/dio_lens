@@ -38,6 +38,25 @@
   `DioLensFormField`, `DioLensFormFile`. `DioLensSimulatedBodyType` gains
   `urlEncoded`, `multipart` and `file`. `DioLensExportFile` gains `kind` and
   `ruleCount`.
+- **Editor improvements.**
+  - The body editor numbers its lines, marks the line of a JSON error, says
+    where it is ("Unexpected token at line 3, column 3") and has Validate
+    next to Format.
+  - Response headers open in place, like request headers, instead of on
+    their own screen.
+  - "Original headers" (and the original query) list what the server or app
+    sent, with Remove and Edit; the automatic Content-Type and
+    Content-Length rows can be tapped to override them.
+  - Warnings for a Content-Type that doesn't match the body, a wrong
+    Content-Length, and a Location without a 3xx or 201 status.
+- **Match one client.** An optional Client name under Advanced matches
+  `DioLensInterceptor(name:)` (`DioLensSimulationMatch.client`). The
+  Simulations tab notes clients added without their Dio, which can't be
+  simulated.
+- New settings `suggestedResponseHeaders` and `suggestedRequestHeaders`,
+  also in a new Simulation section of the settings sheet: the header names
+  the editor suggests. Headers tied to the status (`Retry-After` for 503…)
+  still come first.
 - The JSON body editor no longer offers "Use captured response".
 - Saving a rule drops data its settings don't use: body parts of another
   body type, and the values of Remove edits.

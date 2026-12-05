@@ -146,6 +146,18 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensSettings.defaultRedactedQueryParams)
     List<String> redactedQueryParams,
 
+    /// Response header names suggested in the simulation editor, after those
+    /// tied to the rule's status.
+    @JsonKey(name: 'suggested_response_headers')
+    @Default(DioLensSettings.defaultSuggestedResponseHeaders)
+    List<String> suggestedResponseHeaders,
+
+    /// Request header names suggested when a simulation rule changes the
+    /// request.
+    @JsonKey(name: 'suggested_request_headers')
+    @Default(DioLensSettings.defaultSuggestedRequestHeaders)
+    List<String> suggestedRequestHeaders,
+
     /// Theme of the Dio Lens UI: light, dark or system.
     @JsonKey(name: 'theme_mode') @Default(ThemeMode.dark) ThemeMode themeMode,
   }) = _DioLensSettings;
@@ -161,6 +173,26 @@ abstract class DioLensSettings with _$DioLensSettings {
     DioLensRedactionTarget.console,
     DioLensRedactionTarget.external,
   };
+
+  /// Response headers suggested in the simulation editor by default.
+  static const List<String> defaultSuggestedResponseHeaders = [
+    'Set-Cookie',
+    'Cache-Control',
+    'Content-Type',
+    'Content-Encoding',
+    'X-Request-Id',
+    'X-RateLimit-Remaining',
+  ];
+
+  /// Request headers suggested in the simulation editor by default.
+  static const List<String> defaultSuggestedRequestHeaders = [
+    'Authorization',
+    'Accept-Language',
+    'Accept',
+    'User-Agent',
+    'X-App-Version',
+    'Cookie',
+  ];
 
   /// Header names masked by default.
   static const List<String> defaultRedactedHeaders = [

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../theme/dio_lens_theme.dart';
+import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../domain/entities/dio_lens_simulation_rule.dart';
 import '../../domain/utils/simulation_labels.dart';
 import 'simulation_widgets.dart';
@@ -289,52 +290,55 @@ class _Chip extends StatelessWidget {
   }
 }
 
-/// Suggested response headers: those that matter for [status] first, then
-/// the common ones. Each is (name, hint, sample value).
-List<(String, String, String)> suggestedHeaders(int? status) => [
-  ...switch (status) {
-    401 => const [
-      (
-        'WWW-Authenticate',
-        'How the client should authenticate',
-        'Bearer realm="api"',
-      ),
-    ],
-    429 ||
-    503 => const [('Retry-After', 'Seconds until the client may retry', '30')],
-    304 => const [
-      ('ETag', 'Version tag the client cached', '"v42"'),
-      (
-        'Last-Modified',
-        'When the resource last changed',
-        'Wed, 25 Nov 2026 09:00:00 GMT',
-      ),
-    ],
-    final s? when s >= 300 && s < 400 => const [
-      ('Location', 'Where the client is redirected', '/v1/new-location'),
-    ],
-    _ => const <(String, String, String)>[],
-  },
-  const (
-    'Set-Cookie',
-    'Sets a cookie on the client',
-    'session=expired; Path=/',
-  ),
-  const ('Cache-Control', 'Caching rules', 'no-store'),
-  const ('Content-Type', 'Overrides the automatic type', 'application/json'),
-  const ('X-Request-Id', 'Trace id for this response', 'sim-7f3a'),
-  const ('X-RateLimit-Remaining', 'Calls left in this window', '0'),
+/// Usual casing and a sample value of well-known headers, by lower-case
+/// name.
+const Map<String, (String, String)> _knownHeaders = {
+  'www-authenticate': ('WWW-Authenticate', 'Bearer realm="api"'),
+  'retry-after': ('Retry-After', '30'),
+  'etag': ('ETag', '"v42"'),
+  'last-modified': ('Last-Modified', 'Wed, 25 Nov 2026 09:00:00 GMT'),
+  'location': ('Location', '/v1/new-location'),
+  'set-cookie': ('Set-Cookie', 'session=expired; Path=/'),
+  'cache-control': ('Cache-Control', 'no-store'),
+  'content-type': ('Content-Type', 'application/json'),
+  'content-encoding': ('Content-Encoding', 'gzip'),
+  'x-request-id': ('X-Request-Id', 'sim-7f3a'),
+  'x-ratelimit-remaining': ('X-RateLimit-Remaining', '0'),
+  'authorization': ('Authorization', 'Bearer <token>'),
+  'accept-language': ('Accept-Language', 'ar'),
+  'accept': ('Accept', 'application/json'),
+  'user-agent': ('User-Agent', 'Dio/5.4.0'),
+  'x-app-version': ('X-App-Version', '3.2.0'),
+  'cookie': ('Cookie', 'session=abc'),
+};
+
+/// (name, sample value) for each of [names]: known headers get their usual
+/// casing and a sample value; others are kept as typed, with no value.
+List<(String, String)> headerSuggestions(List<String> names) => [
+  for (final n in names)
+    if (n.trim().isNotEmpty)
+      _knownHeaders[n.trim().toLowerCase()] ?? (n.trim(), ''),
 ];
 
-/// Suggested request headers. Each is (name, hint, sample value).
-const List<(String, String, String)> suggestedRequestHeaders = [
-  ('Authorization', 'Credentials sent by the app', 'Bearer <token>'),
-  ('Accept-Language', 'Preferred response language', 'ar'),
-  ('Accept', 'Formats the app accepts', 'application/json'),
-  ('User-Agent', 'Client identifier', 'Dio/5.4.0'),
-  ('X-App-Version', 'App version header', '3.2.0'),
-  ('Cookie', 'Cookies sent by the app', 'session=abc'),
-];
+/// Suggested response headers: those that matter for [status] first, then
+/// [common] (the `suggestedResponseHeaders` setting).
+List<(String, String)> suggestedHeaders(
+  int? status, {
+  List<String> common = DioLensSettings.defaultSuggestedResponseHeaders,
+}) {
+  final forStatus = switch (status) {
+    401 => ['WWW-Authenticate'],
+    429 || 503 => ['Retry-After'],
+    304 => ['ETag', 'Last-Modified'],
+    final s? when s >= 300 && s < 400 => ['Location'],
+    _ => const <String>[],
+  };
+  final seen = <String>{};
+  return [
+    for (final h in headerSuggestions([...forStatus, ...common]))
+      if (seen.add(h.$1.toLowerCase())) h,
+  ];
+}
 
 /// What a [SimulationHeaderEditor] edits.
 enum SimulationEditKind {
@@ -360,7 +364,24 @@ class SimulationHeaderEditor extends StatefulWidget {
     this.madeUp = false,
     this.autoHeaders = const {},
     this.kind = SimulationEditKind.response,
+    this.suggestions,
+    this.original = const {},
+    this.isRedacted,
+    this.warningFor,
   });
+
+  /// Suggested names, as (name, sample value); null uses the defaults.
+  final List<(String, String)>? suggestions;
+
+  /// The values the app or server sent, offered for Remove and Edit.
+  final Map<String, String> original;
+
+  /// Whether a name's value is masked on screen.
+  final bool Function(String name)? isRedacted;
+
+  /// A warning shown under an edit, e.g. a Content-Type that doesn't match
+  /// the body.
+  final String? Function(DioLensHeaderEdit edit)? warningFor;
 
   /// Response headers, request headers or query parameters.
   final SimulationEditKind kind;
@@ -418,16 +439,16 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
     widget.onChanged(edits);
   }
 
-  void _add(String name, String value) {
-    setState(
-      () => _fields.add(
-        _controllers(DioLensHeaderEdit(name: name, value: value)),
-      ),
-    );
-    widget.onChanged([
-      ...widget.edits,
-      DioLensHeaderEdit(name: name, value: value),
-    ]);
+  bool _originalOpen = false;
+
+  void _add(
+    String name,
+    String value, {
+    DioLensHeaderOp op = DioLensHeaderOp.set,
+  }) {
+    final edit = DioLensHeaderEdit(name: name, value: value, op: op);
+    setState(() => _fields.add(_controllers(edit)));
+    widget.onChanged([...widget.edits, edit]);
   }
 
   void _remove(int i) {
@@ -445,13 +466,21 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
     final noun = kind == SimulationEditKind.query ? 'parameter' : 'header';
     final used = {for (final e in widget.edits) e.name.toLowerCase()};
     final suggestions = [
-      for (final s in switch (kind) {
-        SimulationEditKind.response => suggestedHeaders(widget.status),
-        SimulationEditKind.request => suggestedRequestHeaders,
-        SimulationEditKind.query => const <(String, String, String)>[],
-      })
+      for (final s
+          in widget.suggestions ??
+              switch (kind) {
+                SimulationEditKind.response => suggestedHeaders(widget.status),
+                SimulationEditKind.request => headerSuggestions(
+                  DioLensSettings.defaultSuggestedRequestHeaders,
+                ),
+                SimulationEditKind.query => const <(String, String)>[],
+              })
         if (!used.contains(s.$1.toLowerCase())) s,
     ];
+    final edited = {
+      for (final e in widget.edits)
+        if (e.name.trim().isNotEmpty) e.name.trim().toLowerCase(),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -468,7 +497,18 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
         }, style: TextStyle(fontSize: 12, color: theme.textFaint)),
         const SizedBox(height: 10),
         for (final MapEntry(:key, :value) in widget.autoHeaders.entries)
-          _AutoRow(name: key, value: value),
+          _AutoRow(
+            name: key,
+            value: value,
+            overridden: widget.edits.any(
+              (e) =>
+                  e.enabled &&
+                  e.op == DioLensHeaderOp.set &&
+                  e.name.trim().toLowerCase() == key.toLowerCase(),
+            ),
+            onOverride: () =>
+                _add(key, RegExp(r'^\d+$|/').hasMatch(value) ? value : ''),
+          ),
         for (var i = 0; i < widget.edits.length; i++)
           _EditRow(
             key: ObjectKey(_fields[i]),
@@ -476,6 +516,7 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
             name: _fields[i].$1,
             value: _fields[i].$2,
             noun: noun,
+            warning: widget.warningFor?.call(widget.edits[i]),
             onChanged: (e) => _update(i, e),
             onDelete: () => _remove(i),
           ),
@@ -488,6 +529,57 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
             label: Text('Add $noun'),
           ),
         ),
+        if (widget.original.isNotEmpty) ...[
+          InkWell(
+            onTap: () => setState(() => _originalOpen = !_originalOpen),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  AnimatedRotation(
+                    turns: _originalOpen ? 0.25 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: theme.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    kind == SimulationEditKind.query
+                        ? 'Original'
+                        : 'Original headers',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: theme.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${widget.original.length}',
+                    style: TextStyle(fontSize: 11.5, color: theme.textFaint),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_originalOpen)
+            for (final MapEntry(:key, :value) in widget.original.entries)
+              _OriginalRow(
+                name: key,
+                value: value,
+                masked: widget.isRedacted?.call(key) ?? false,
+                edited: edited.contains(key.toLowerCase()),
+                onRemove: () => _add(key, '', op: DioLensHeaderOp.remove),
+                onEdit: () => _add(
+                  key,
+                  (widget.isRedacted?.call(key) ?? false) ? '' : value,
+                ),
+              ),
+        ],
         if (suggestions.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
@@ -500,7 +592,7 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
             ),
           ),
           const SizedBox(height: 6),
-          for (final (name, hint, sample) in suggestions)
+          for (final (name, sample) in suggestions)
             InkWell(
               onTap: () => _add(name, sample),
               borderRadius: BorderRadius.circular(8),
@@ -510,21 +602,14 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
                   children: [
                     Icon(Icons.add_rounded, size: 16, color: theme.accent),
                     const SizedBox(width: 8),
-                    Text(
-                      name,
-                      style: theme.monoTextStyle.copyWith(
-                        fontSize: 12.5,
-                        color: theme.text,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        hint,
+                        name,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: theme.textFaint,
+                        textDirection: TextDirection.ltr,
+                        style: theme.monoTextStyle.copyWith(
+                          fontSize: 12.5,
+                          color: theme.text,
                         ),
                       ),
                     ),
@@ -539,47 +624,169 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
 }
 
 class _AutoRow extends StatelessWidget {
-  const _AutoRow({required this.name, required this.value});
+  const _AutoRow({
+    required this.name,
+    required this.value,
+    required this.overridden,
+    required this.onOverride,
+  });
 
   final String name;
   final String value;
+  final bool overridden;
+  final VoidCallback onOverride;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Semantics(
+      button: !overridden,
+      label: overridden
+          ? '$name is overridden'
+          : '$name is automatic. Override',
+      excludeSemantics: true,
+      child: Material(
+        color: theme.surface2,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: theme.border),
+          borderRadius: BorderRadius.circular(9),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: overridden ? null : onOverride,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.surface3,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'auto',
+                    style: TextStyle(fontSize: 10, color: theme.textFaint),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '$name: $value',
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.ltr,
+                    style: theme.monoTextStyle.copyWith(
+                      fontSize: 12,
+                      color: theme.textMuted,
+                      decoration: overridden
+                          ? TextDecoration.lineThrough
+                          : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  overridden ? 'Overridden' : 'Override',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: overridden ? theme.textFaint : theme.accent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ).withBottomGap(6);
+  }
+}
+
+extension on Widget {
+  Widget withBottomGap(double gap) => Padding(
+    padding: EdgeInsets.only(bottom: gap),
+    child: this,
+  );
+}
+
+class _OriginalRow extends StatelessWidget {
+  const _OriginalRow({
+    required this.name,
+    required this.value,
+    required this.masked,
+    required this.edited,
+    required this.onRemove,
+    required this.onEdit,
+  });
+
+  final String name;
+  final String value;
+  final bool masked;
+  final bool edited;
+  final VoidCallback onRemove;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 4, 6),
       decoration: BoxDecoration(
-        color: theme.surface2,
+        color: theme.surface,
         border: Border.all(color: theme.border),
         borderRadius: BorderRadius.circular(9),
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            decoration: BoxDecoration(
-              color: theme.surface3,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              'auto',
-              style: TextStyle(fontSize: 10, color: theme.textFaint),
-            ),
-          ),
-          const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              '$name: $value',
-              overflow: TextOverflow.ellipsis,
-              textDirection: TextDirection.ltr,
-              style: theme.monoTextStyle.copyWith(
-                fontSize: 12,
-                color: theme.textMuted,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  textDirection: TextDirection.ltr,
+                  style: theme.monoTextStyle.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.text,
+                  ),
+                ),
+                Text(
+                  masked ? '[REDACTED]' : value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                  style: theme.monoTextStyle.copyWith(
+                    fontSize: 11.5,
+                    color: theme.textFaint,
+                  ),
+                ),
+              ],
             ),
           ),
+          if (edited)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                'Changed',
+                style: TextStyle(fontSize: 11.5, color: theme.textFaint),
+              ),
+            )
+          else ...[
+            TextButton(
+              onPressed: onRemove,
+              style: TextButton.styleFrom(foregroundColor: theme.danger),
+              child: Text('Remove', semanticsLabel: 'Remove $name'),
+            ),
+            TextButton(
+              onPressed: onEdit,
+              child: Text('Edit', semanticsLabel: 'Edit $name'),
+            ),
+          ],
         ],
       ),
     );
@@ -595,8 +802,10 @@ class _EditRow extends StatelessWidget {
     required this.onChanged,
     required this.onDelete,
     this.noun = 'header',
+    this.warning,
   });
 
+  final String? warning;
   final String noun;
   final DioLensHeaderEdit edit;
   final TextEditingController name;
@@ -713,6 +922,11 @@ class _EditRow extends StatelessWidget {
                   ),
                   onChanged: (v) => onChanged(edit.copyWith(value: v)),
                 ),
+              ),
+            if (warning case final w?)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 12, top: 6),
+                child: SimulationNote(w, warning: true),
               ),
             if (!remove && edit.value == DioLensSimulationRule.redactedValue)
               const Padding(

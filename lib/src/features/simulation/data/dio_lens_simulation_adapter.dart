@@ -31,6 +31,10 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
   /// a rule fires.
   static const String extraKey = 'dio_lens_simulation';
 
+  /// Key of the client name put in `RequestOptions.extra` by the
+  /// interceptor, for rules that match one client.
+  static const String clientKey = 'dio_lens_client';
+
   /// Wraps [dio]'s adapter once; later calls keep the existing wrapper.
   static void install(
     Dio dio, {
@@ -55,7 +59,11 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
     }
     // Await only while loading: once loaded, rules are read synchronously.
     if (!store.isLoaded) await store.ready;
-    final rule = store.take(options.method, options.uri);
+    final rule = store.take(
+      options.method,
+      options.uri,
+      client: options.extra[clientKey] as String?,
+    );
     if (rule == null) return inner.fetch(options, requestStream, cancelFuture);
 
     var record = RequestSimulationEntity(

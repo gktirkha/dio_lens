@@ -23,7 +23,23 @@ class SimulationRequestSection extends StatefulWidget {
     required this.madeUp,
     this.hostSuggestions = const [],
     this.tools = const SimulationTools(),
+    this.requestHeaderSuggestions,
+    this.originalHeaders = const {},
+    this.originalQuery = const {},
+    this.isRedacted,
   });
+
+  /// Suggested request headers, as (name, sample value).
+  final List<(String, String)>? requestHeaderSuggestions;
+
+  /// Headers the app sent, offered for Remove and Edit.
+  final Map<String, String> originalHeaders;
+
+  /// Query parameters the app sent, offered for Remove and Edit.
+  final Map<String, String> originalQuery;
+
+  /// Whether a header's value is masked on screen.
+  final bool Function(String name)? isRedacted;
 
   /// The changes.
   final DioLensRequestRewrite rewrite;
@@ -270,11 +286,15 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
                 _RowKey.query => SimulationHeaderEditor(
                   edits: _rw.query,
                   kind: SimulationEditKind.query,
+                  original: widget.originalQuery,
                   onChanged: (e) => _set(_rw.copyWith(query: e)),
                 ),
                 _RowKey.headers => SimulationHeaderEditor(
                   edits: _rw.headers,
                   kind: SimulationEditKind.request,
+                  suggestions: widget.requestHeaderSuggestions,
+                  original: widget.originalHeaders,
+                  isRedacted: widget.isRedacted,
                   onChanged: (e) => _set(_rw.copyWith(headers: e)),
                 ),
                 _RowKey.body => _body(),

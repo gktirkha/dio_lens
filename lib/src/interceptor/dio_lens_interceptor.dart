@@ -54,6 +54,9 @@ class DioLensInterceptor extends Interceptor {
       if (runtime == null || !runtime.uiEnabled) return;
       final store = runtime.store;
       final id = runtime.nextRequestId();
+      if (_name case final name?) {
+        options.extra[DioLensSimulationAdapter.clientKey] = name;
+      }
       if (_dio case final dio?) {
         runtime.replayer.register(id, dio, options: options, name: _name);
         if (runtime.isSimulationAllowed) {
@@ -61,6 +64,9 @@ class DioLensInterceptor extends Interceptor {
         }
       } else {
         _warnMissingDio();
+        if (runtime.isSimulationAllowed) {
+          runtime.simulations.noteClientWithoutDio(_name);
+        }
       }
       final capture =
           RequestCapture.pending(

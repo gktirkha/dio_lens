@@ -549,6 +549,29 @@ class _SettingsBody extends StatelessWidget {
             ],
           ],
         ),
+        if (s.isSimulationAllowed)
+          SettingsSection(
+            title: 'Simulation',
+            children: [
+              SettingsKeyListField(
+                label: 'Suggested response headers',
+                keys: s.suggestedResponseHeaders,
+                hint: 'Set-Cookie, Cache-Control, X-Request-Id',
+                lowerCase: false,
+                onChanged: (keys) => onChanged(
+                  (s) => s.copyWith(suggestedResponseHeaders: keys),
+                ),
+              ),
+              SettingsKeyListField(
+                label: 'Suggested request headers',
+                keys: s.suggestedRequestHeaders,
+                hint: 'Authorization, Accept-Language',
+                lowerCase: false,
+                onChanged: (keys) =>
+                    onChanged((s) => s.copyWith(suggestedRequestHeaders: keys)),
+              ),
+            ],
+          ),
         SettingsSection(
           title: 'Export',
           children: [

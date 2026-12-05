@@ -303,7 +303,11 @@ tab. A rule applies to every matching request until it is turned off.
   the body or change the method. The detail page shows the request as the
   app made it and, in a Sent view, as it went out.
 - **Response headers** can be set, added or removed in every behavior that
-  has a response.
+  has a response. The headers the editor suggests come from the
+  `suggestedResponseHeaders` and `suggestedRequestHeaders` settings (also in
+  the settings sheet), after those tied to the status.
+- **One client**: an optional Client name matches
+  `DioLensInterceptor(name:)`.
 - **Delay**: fixed, or random within a range.
 - **Apply**: always, the next N requests (then the rule turns off), or a
   percentage of them, for a flaky network.

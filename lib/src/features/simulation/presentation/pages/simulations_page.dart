@@ -10,6 +10,7 @@ import '../../../settings/presentation/widgets/settings_widgets.dart';
 import '../../data/dio_lens_simulation_store.dart';
 import '../../domain/entities/dio_lens_simulation_rule.dart';
 import '../../domain/utils/simulation_labels.dart';
+import '../widgets/simulation_widgets.dart';
 import 'simulation_editor_sheet.dart';
 import 'simulation_transfer_sheets.dart';
 
@@ -474,6 +475,26 @@ class _SimulationsPageState extends State<SimulationsPage> {
           _GroupLabel(label: 'Off', count: off.length),
           for (final r in off) _tile(r, state),
         ],
+        if (_filter == SimulationRuleFilter.all && _search.text.trim().isEmpty)
+          ValueListenableBuilder<Set<String>>(
+            valueListenable: _store.clientsWithoutDio,
+            builder: (context, clients, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final c in clients)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: SimulationNote(
+                      c.isEmpty
+                          ? "A client can't be simulated: pass dio to "
+                                'DioLensInterceptor(dio: dio)'
+                          : "Client “$c” can't be simulated: pass dio to "
+                                'DioLensInterceptor(dio: dio)',
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
