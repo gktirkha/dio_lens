@@ -3639,8 +3639,8 @@
                 simSwitch(b.on, 'sim-d-toggle', 'data-path="request.body.on"', 'Replace body') + '</div>' +
               (b.on ? simBodyTypeSelect('request.body', SIM_BODY_TYPES) + simBodyEditor('request.body') : '');
           }) +
-          simReqRow(d, 'method', 'More', function () {
-            return '<div class="dl-sim-field"><label class="dl-sim-label" for="dl-sim-q-method">Method</label><select id="dl-sim-q-method" class="dl-select dl-sim-select" data-bind="request.method">' +
+          simReqRow(d, 'method', 'Method', function () {
+            return '<div class="dl-sim-field"><label class="dl-sim-label" for="dl-sim-q-method">Send as</label><select id="dl-sim-q-method" class="dl-select dl-sim-select" data-bind="request.method">' +
                 '<option value="">Keep ' + esc(s.method) + '</option>' +
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY'].filter(function (v) { return v !== s.method; }).map(function (v) { return '<option' + (rq.method === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
               '</select><span class="dl-sim-help">Rarely needed</span></div>';
@@ -3849,20 +3849,18 @@
     function simTextEditor(slot, inLayer) {
       var d = sim.draft, b = simGet(d, slot), isJson = b.type === 'json';
       var label = simFind(SIM_BODY_TYPES, b.type).label;
-      var src = slot === 'body' ? 'response' : 'request';
       if (d.ui.expanded === slot && !inLayer) return '<p class="dl-sim-caption">Editing in full screen.</p>';
       var lines = Math.max(1, (b.text || '').split('\n').length);
       return '<div class="dl-body-toolbar dl-sim-ed-toolbar">' +
           (isJson ? '<button type="button" class="dl-copy-btn dl-sim-tb" data-action="sim-format" data-slot="' + slot + '">' + icon('format') + ' Format</button>' +
             '<button type="button" class="dl-copy-btn dl-sim-tb" data-action="sim-validate" data-slot="' + slot + '">' + icon('check') + ' Validate</button>'
             : '<span class="dl-body-ct-tag">' + label + '</span>') +
-          '<button type="button" class="dl-copy-btn dl-sim-tb" data-action="sim-use-captured" data-slot="' + slot + '">' + icon('copy') + ' Use captured ' + src + '</button>' +
           (inLayer ? '' : '<button type="button" class="dl-btn-icon dl-sim-tb-icon" data-action="sim-expand" data-slot="' + slot + '" aria-label="Expand editor">' + icon('expand') + '</button>') +
         '</div>' +
         '<div class="dl-sim-code" data-code="' + slot + '">' +
           '<div class="dl-sim-gutter" aria-hidden="true"></div>' +
           '<div class="dl-sim-code-main"><div class="dl-sim-errline" hidden></div>' +
-            '<textarea class="dl-sim-textarea dl-sim-ltr" data-bind="' + slot + '.text" rows="' + Math.max(lines, inLayer ? 18 : 6) + '" spellcheck="false" autocapitalize="off" wrap="off" aria-label="' + label + ' body" placeholder="' + (isJson ? 'Paste JSON or tap Use captured ' + src : 'Type the ' + label + ' body') + '">' + esc(b.text || '') + '</textarea>' +
+            '<textarea class="dl-sim-textarea dl-sim-ltr" data-bind="' + slot + '.text" rows="' + Math.max(lines, inLayer ? 18 : 6) + '" spellcheck="false" autocapitalize="off" wrap="off" aria-label="' + label + ' body" placeholder="' + (isJson ? 'Paste or type JSON' : 'Type the ' + label + ' body') + '">' + esc(b.text || '') + '</textarea>' +
           '</div>' +
         '</div>' +
         '<div class="dl-sim-val" data-val="' + slot + '" role="status"></div>';
@@ -4124,7 +4122,7 @@
           if (parts[1] === 'path') return simPathInUse(rq.path) ? esc(rq.path.mode === 'whole' ? '→ ' + rq.path.to : rq.path.from + ' → ' + rq.path.to) : '';
           if (parts[1] === 'query' || parts[1] === 'headers') { var k = simEnabledEdits(rq[parts[1]]).length; return k ? k + (k === 1 ? ' change' : ' changes') : ''; }
           if (parts[1] === 'body') return rq.body.on ? 'Replace · ' + simFind(SIM_BODY_TYPES, rq.body.type).label : '';
-          if (parts[1] === 'method') return rq.method ? 'Method ' + rq.method : '';
+          if (parts[1] === 'method') return rq.method ? esc(d.ui.seed.method + ' → ' + rq.method) : '';
           return '';
         case 'redirect-preview': return esc(simUrl(simSentParts(d, d.ui.seed)));
         case 'diff': return simDiffHtml(d);
@@ -4185,18 +4183,6 @@
     function simBodyTypeChanged(slot) {
       var d = sim.draft, b = simGet(d, slot);
       if ((b.type === 'json' || b.type === 'text' || b.type === 'html') && !b.text) b.text = simTemplate(d, slot, b.type);
-    }
-    function simUseCaptured(slot) {
-      var d = sim.draft, b = simGet(d, slot), src = d.ui.seed.req;
-      var data = src ? (slot === 'body' ? src.resBody : src.reqBody) : null;
-      if (data == null) { toast(src ? 'No captured ' + (slot === 'body' ? 'response' : 'request') + ' body' : 'Not started from a captured request'); return; }
-      if (b.type === 'urlencoded' || b.type === 'multipart') {
-        b.fields = typeof data === 'object' ? Object.keys(data).map(function (k) { return ff(k, typeof data[k] === 'object' ? JSON.stringify(data[k]) : String(data[k])); }) : [];
-      } else {
-        b.text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
-        if (typeof data !== 'string' && b.type !== 'json') b.type = 'json';
-      }
-      toast('Copied in the captured ' + (slot === 'body' ? 'response' : 'request'));
     }
     function simEditsToBulk(list) {
       return list.map(function (e) {
@@ -4422,7 +4408,6 @@
         case 'sim-validate':
           var vr = simValidateJson(simGet(d, btn.dataset.slot).text); simUpdateCode(btn.dataset.slot);
           toast(vr.empty ? 'The body is empty' : vr.ok ? 'Valid JSON' : vr.msg); break;
-        case 'sim-use-captured': simUseCaptured(btn.dataset.slot); rerender(); break;
         case 'sim-expand': d.ui.expanded = btn.dataset.slot; rerender(); refocus('.dl-sim-layer textarea'); break;
         case 'sim-collapse':
           var ex = d.ui.expanded; d.ui.expanded = null; rerender(); refocus('[data-action="sim-expand"][data-slot="' + ex + '"]'); break;
