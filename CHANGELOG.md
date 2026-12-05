@@ -49,6 +49,11 @@
     Content-Length rows can be tapped to override them.
   - Warnings for a Content-Type that doesn't match the body, a wrong
     Content-Length, and a Location without a 3xx or 201 status.
+  - The text editor opens full screen (Expand).
+  - A 204 or 304 status says the body is not sent; on a real response the
+    real body is now dropped, as those statuses have none.
+  - Only HTTP error bodies start from a ready-made template; a mock body
+    starts empty.
 - **Match one client.** An optional Client name under Advanced matches
   `DioLensInterceptor(name:)` (`DioLensSimulationMatch.client`). The
   Simulations tab notes clients added without their Dio, which can't be

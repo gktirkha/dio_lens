@@ -550,6 +550,7 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
               DioLensSimulatedBodyType.file,
             ],
             fileHint: 'Choose a file to send as the request body',
+            title: 'Request body',
             onChanged: (b) => _set(_rw.copyWith(body: b)),
           ),
       ],

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/utils/format_utils.dart';
 import '../../../../theme/dio_lens_theme.dart';
+import '../../../../theme/dio_lens_theme_scope.dart';
 import '../../../settings/presentation/widgets/settings_widgets.dart';
 import '../../data/simulation_tools.dart';
 import '../../domain/entities/dio_lens_file_pick.dart';
@@ -28,7 +29,11 @@ class SimulationBodyEditor extends StatefulWidget {
     this.segmented = false,
     this.templateFor,
     this.fileHint = 'Choose a file to return as the response body',
+    this.title = 'Response body',
   });
+
+  /// Title of the full-screen text editor.
+  final String title;
 
   /// The body.
   final DioLensSimulatedBody body;
@@ -106,6 +111,7 @@ class _SimulationBodyEditorState extends State<SimulationBodyEditor> {
           SimulationTextEditor(
             controller: _text,
             type: type,
+            title: widget.title,
             onChanged: (t) => widget.onChanged(_body.copyWith(text: t)),
           )
         else if (type.isForm)
@@ -139,7 +145,15 @@ class SimulationTextEditor extends StatefulWidget {
     required this.controller,
     required this.type,
     required this.onChanged,
+    this.title = 'Body',
+    this.fullScreen = false,
   });
+
+  /// Title of the full-screen editor, e.g. `Response body`.
+  final String title;
+
+  /// Whether this is the full-screen editor (taller, no Expand button).
+  final bool fullScreen;
 
   /// The text.
   final TextEditingController controller;
@@ -194,6 +208,31 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
       ? jsonErrorOf(_text.text)
       : null;
 
+  Future<void> _expand() async {
+    final themeController = DioLensThemeScope.controllerOf(context);
+    final mode = DioLensThemeScope.modeOf(context);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => DioLensThemeScope(
+          controller: themeController,
+          mode: mode,
+          child: _FullScreenEditor(
+            title: '${widget.title} · ${widget.type.label}',
+            child: SimulationTextEditor(
+              controller: _text,
+              type: widget.type,
+              title: widget.title,
+              fullScreen: true,
+              onChanged: widget.onChanged,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   void _validate() {
     final error = _jsonError;
     ScaffoldMessenger.maybeOf(context)
@@ -226,7 +265,8 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
       forceStrutHeight: true,
     );
     final lines = _text.text.split('\n');
-    final shown = lines.length < 6 ? 6 : lines.length;
+    final minLines = widget.fullScreen ? 18 : 6;
+    final shown = lines.length < minLines ? minLines : lines.length;
     final painter = TextPainter(
       text: TextSpan(
         text: lines.reduce((a, b) => a.length >= b.length ? a : b),
@@ -239,32 +279,58 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isJson) ...[
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              SimulationToolButton(
-                icon: Icons.format_align_left_rounded,
-                label: 'Format',
-                onTap: error != null || _text.text.trim().isEmpty
-                    ? null
-                    : () {
-                        _text.text = const JsonEncoder.withIndent('  ')
-                            .convert(jsonDecode(_text.text));
-                        widget.onChanged(_text.text);
-                        setState(() {});
-                      },
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (isJson) ...[
+                    SimulationToolButton(
+                      icon: Icons.format_align_left_rounded,
+                      label: 'Format',
+                      onTap: error != null || _text.text.trim().isEmpty
+                          ? null
+                          : () {
+                              _text.text = const JsonEncoder.withIndent('  ')
+                                  .convert(jsonDecode(_text.text));
+                              widget.onChanged(_text.text);
+                              setState(() {});
+                            },
+                    ),
+                    SimulationToolButton(
+                      icon: Icons.check_rounded,
+                      label: 'Validate',
+                      onTap: _validate,
+                    ),
+                  ] else
+                    Text(
+                      widget.type.label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textMuted,
+                      ),
+                    ),
+                ],
               ),
-              SimulationToolButton(
-                icon: Icons.check_rounded,
-                label: 'Validate',
-                onTap: _validate,
+            ),
+            if (!widget.fullScreen)
+              IconButton(
+                tooltip: 'Expand editor',
+                visualDensity: VisualDensity.compact,
+                onPressed: _expand,
+                icon: Icon(
+                  Icons.open_in_full_rounded,
+                  size: 18,
+                  color: theme.textMuted,
+                ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-        ],
+          ],
+        ),
+        const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
             color: theme.surface2,
@@ -320,7 +386,7 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
                         padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
                         child: TextField(
                           controller: _text,
-                          minLines: 6,
+                          minLines: minLines,
                           maxLines: null,
                           keyboardType: TextInputType.multiline,
                           textDirection: TextDirection.ltr,
@@ -376,6 +442,67 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _FullScreenEditor extends StatelessWidget {
+  const _FullScreenEditor({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Material(
+      color: theme.surface,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: theme.border)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: theme.text,
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.accent,
+                      foregroundColor: theme.onAccent,
+                    ),
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  16,
+                  16 + MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: child,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -189,7 +189,24 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final response = await inner.fetch(options, requestStream, cancelFuture);
-    if (rule.statusCode case final status?) {
+    final status = rule.statusCode;
+    if (status == 204 || status == 304) {
+      // These statuses have no body: the real one is dropped.
+      await response.stream.drain<void>();
+      final headers = {...response.headers}
+        ..removeWhere(
+          (k, _) =>
+              k.toLowerCase() == Headers.contentTypeHeader ||
+              k.toLowerCase() == Headers.contentLengthHeader,
+        );
+      return ResponseBody.fromBytes(
+        const [],
+        status!,
+        statusMessage: statusReason(status),
+        headers: applyHeaderEdits(headers, rule.responseHeaders),
+      );
+    }
+    if (status != null) {
       response
         ..statusCode = status
         ..statusMessage = statusReason(status);

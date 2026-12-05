@@ -352,37 +352,48 @@ set of scenarios in the repo, a team uses the same "Server outage" rules.
 
 #### Format
 
-A versioned JSON document, readable and diff-friendly (sorted keys, 2-space
-indent):
+A versioned JSON document, readable and diff-friendly (2-space indent):
 
 ```json
 {
-  "type": "dio_lens_simulations",
-  "version": 1,
-  "exportedAt": "2026-11-26T10:42:00Z",
-  "dioLensVersion": "3.1.0",
+  "format": 1,
+  "kind": "dio_lens.simulations",
+  "exportedAt": "2026-11-26T10:42:00.000Z",
+  "dioLensVersion": "3.2.0",
   "rules": [
     {
-      "id": "r_7f3a",
+      "id": "rule-users-down",
       "name": "Users down",
       "enabled": true,
-      "match": { "method": "GET", "host": "api.example.com", "path": "/v1/users/*" },
-      "behavior": { "type": "httpError", "status": 503 },
-      "response": { "headers": [{ "op": "set", "name": "Retry-After", "value": "30" }] },
-      "delay": null,
-      "limit": { "type": "always" }
+      "match": { "method": "GET", "host": "api.example.com", "path": "/v1/users/*", "ids": true },
+      "behavior": "httpError",
+      "status": 503,
+      "response_headers": [{ "enabled": true, "op": "set", "name": "Retry-After", "value": "30" }],
+      "network_failure": "connectionTimeout",
+      "wait_for_timeout": true,
+      "malformed_body": "invalidJson",
+      "corrupt_real_response": false,
+      "limit": { "mode": "always", "count": 3, "percent": 30 }
     }
   ]
 }
 ```
 
 - **Version:**
-  - `version` is the format's own version, not the package's.
+  - `format` is the format's own version, not the package's.
   - Newer readers migrate older documents.
   - A document from a newer format is refused with "Made by a newer Dio
     Lens (format 2); update to import it".
+  - A document without `"kind": "dio_lens.simulations"` and a `rules` list
+    is refused with "Not a Dio Lens simulations file".
+- **Rule fields** are the storage fields (`DioLensSimulationRule.toJson`):
+  `body_type`, `body`, `form_fields`, `body_file`, `request` (redirect,
+  path, query, headers, body, method), `delay`, `limit`, and `match.client`.
+  Data a rule's settings don't use (body parts of another body type, values
+  of Remove edits) is dropped.
 - **What's left out:** fields Dio Lens fills in itself (`hits`, the last
-  fired time, `sourceRequestId`).
+  fired time, `created_at`, `source_request_id`, the remaining count of a
+  "next N" limit).
 - **Files:** stored inline as base64 when "Include files" is on.
   Otherwise each file is kept as a placeholder (`name`, `contentType`,
   `size`, `missing: true`). On import, that row shows "File not included,

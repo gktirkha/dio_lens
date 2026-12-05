@@ -437,6 +437,8 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
   }
 
   String _template(DioLensSimulatedBodyType type) {
+    // Only an error gets a ready-made body; a mock starts empty.
+    if (_draft.behavior != DioLensSimulationBehavior.httpError) return '';
     final status = _draft.statusCode ?? 500;
     final reason = statusReason(status);
     return switch (type) {
@@ -507,6 +509,10 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
       ),
     );
   }
+
+  /// Whether the picked status has no body (204 No Content, 304 Not
+  /// Modified).
+  bool get _noBody => _draft.statusCode == 204 || _draft.statusCode == 304;
 
   DioLensSettings get _settings =>
       widget.store.tools.settings?.call() ?? const DioLensSettings();
@@ -882,10 +888,13 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
       ),
       if (d.behavior == DioLensSimulationBehavior.realResponse &&
           d.statusCode != null)
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
           child: SimulationNote(
-            'The real body is kept; only the status changes',
+            _noBody
+                ? 'A ${d.statusCode} response has no body, so the real body '
+                      'is dropped'
+                : 'The real body is kept; only the status changes',
           ),
         ),
       if (malformed) ...[
@@ -928,6 +937,10 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
       ),
       if (madeUpBody) ...[
         const SimulationFieldLabel('Response body'),
+        if (_noBody && d.bodyType != DioLensSimulatedBodyType.none)
+          SimulationNote(
+            'A ${d.statusCode} response has no body, so this body is not sent',
+          ),
         SimulationBodyEditor(
           key: ValueKey(('body', d.behavior)),
           body: d.responseBody,
