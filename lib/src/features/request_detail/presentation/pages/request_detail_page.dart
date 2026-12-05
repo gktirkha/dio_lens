@@ -8,6 +8,9 @@ import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/enums/dio_lens_redaction_target.dart';
 import '../../../settings/domain/utils/request_redactor.dart';
 import '../../../share/domain/entities/dio_lens_share_content.dart';
+import '../../../simulation/data/dio_lens_simulation_store.dart';
+import '../../../simulation/presentation/pages/simulation_editor_sheet.dart';
+import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 import '../../domain/entities/request_detail_entity.dart';
 import '../controllers/request_detail_controller.dart';
 import '../widgets/overview_tab.dart';
@@ -26,7 +29,12 @@ class RequestDetailPage extends StatefulWidget {
     this.onReplay,
     this.replayUnavailableReason,
     this.onOpenHome,
+    this.simulations,
   });
+
+  /// API simulation rules; null hides Simulate (not available in this
+  /// build).
+  final DioLensSimulationStore? simulations;
 
   /// Creates the page's controller; the page disposes it.
   final RequestDetailController Function() createController;
@@ -114,20 +122,91 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
             if (_controller.isLoading) return const SizedBox.shrink();
             final request = _controller.request;
             if (request == null) return const _RequestGone();
-            return _DetailBody(
-              request: request,
-              settings: _controller.settings,
-              // Without onShare there is nothing to share with.
-              onShare: widget.onShare == null ? null : _share,
-              onReplay: widget.onReplay == null ? null : _replay,
-              onDelete: _controller.settings.isDeleteAllowed
-                  ? () => _delete(request)
-                  : null,
-              onOpenHome: widget.onOpenHome,
-            );
+            final simulations = widget.simulations;
+            if (simulations != null) {
+              return ValueListenableBuilder<DioLensSimulationState>(
+                valueListenable: simulations.state,
+                builder: (context, state, _) =>
+                    _body(request, simulations: simulations, state: state),
+              );
+            }
+            return _body(request);
           },
         ),
       ),
+    );
+  }
+
+  void _openRule(DioLensSimulationStore store, String id) {
+    final rule = store.ruleById(id);
+    if (rule == null) return;
+    showSimulationEditor(
+      context,
+      store: store,
+      rule: rule,
+      confirmsDelete: _controller.settings.confirmsDelete(
+        DioLensDeleteConfirmation.single,
+      ),
+    );
+  }
+
+  void _simulate(RequestDetailEntity request, DioLensSimulationStore store) {
+    final rule = store.ruleFor(request.method, request.uri, ignorePause: true);
+    showSimulationEditor(
+      context,
+      store: store,
+      rule: rule,
+      confirmsDelete: _controller.settings.confirmsDelete(
+        DioLensDeleteConfirmation.single,
+      ),
+      seed: SimulationSeed.fromRequest(request),
+    );
+  }
+
+  Widget _body(
+    RequestDetailEntity request, {
+    DioLensSimulationStore? simulations,
+    DioLensSimulationState? state,
+  }) {
+    final rule = simulations?.ruleFor(
+      request.method,
+      request.uri,
+      ignorePause: true,
+    );
+    final recorded = request.simulation;
+    return _DetailBody(
+      request: request,
+      settings: _controller.settings,
+      // Without onShare there is nothing to share with.
+      onShare: widget.onShare == null ? null : _share,
+      onReplay: widget.onReplay == null ? null : _replay,
+      onDelete: _controller.settings.isDeleteAllowed
+          ? () => _delete(request)
+          : null,
+      onOpenHome: widget.onOpenHome,
+      onSimulate: simulations == null
+          ? null
+          : () => _simulate(request, simulations),
+      simulateState: rule == null
+          ? SimulateActionState.inactive
+          : (state?.paused ?? false)
+          ? SimulateActionState.paused
+          : SimulateActionState.active,
+      onOpenRule: simulations == null || recorded == null
+          ? null
+          : () => _openRule(simulations, recorded.ruleId),
+      overviewLeading: recorded == null
+          ? null
+          : SimulationOverviewBox(
+              simulation: recorded,
+              rule: simulations?.ruleById(recorded.ruleId),
+              onOpenRule: simulations == null
+                  ? null
+                  : () => _openRule(simulations, recorded.ruleId),
+              onTurnOff: simulations == null
+                  ? null
+                  : () => simulations.setEnabled(recorded.ruleId, false),
+            ),
     );
   }
 }
@@ -140,8 +219,16 @@ class _DetailBody extends StatelessWidget {
     this.onReplay,
     this.onDelete,
     this.onOpenHome,
+    this.onSimulate,
+    this.simulateState = SimulateActionState.inactive,
+    this.onOpenRule,
+    this.overviewLeading,
   });
 
+  final VoidCallback? onSimulate;
+  final SimulateActionState simulateState;
+  final VoidCallback? onOpenRule;
+  final Widget? overviewLeading;
   final RequestDetailEntity request;
   final DioLensSettings settings;
   final VoidCallback? onOpenHome;
@@ -186,6 +273,9 @@ class _DetailBody extends StatelessWidget {
                   onReplay: onReplay == null ? null : () => onReplay(request),
                   onDelete: onDelete,
                   onOpenHome: onOpenHome,
+                  onSimulate: onSimulate,
+                  simulateState: simulateState,
+                  onOpenRule: onOpenRule,
                 ),
                 TabBar(
                   indicatorSize: TabBarIndicatorSize.tab,
@@ -205,7 +295,11 @@ class _DetailBody extends StatelessWidget {
           Expanded(
             child: TabBarView(
               children: [
-                OverviewTab(request: request, settings: settings),
+                OverviewTab(
+                  request: request,
+                  settings: settings,
+                  leading: overviewLeading,
+                ),
                 RequestTab(request: request, settings: settings),
                 ResponseTab(request: request, settings: settings),
               ],

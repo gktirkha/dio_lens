@@ -204,6 +204,14 @@ class DioLensStore {
     if (_trim()) _emit();
   }
 
+  /// The stored API simulation rules, or null when none were saved.
+  Future<Map<String, dynamic>?> readSimulations() =>
+      _read((s) => s.readSimulations());
+
+  /// Stores the API simulation rules [json], after any queued write.
+  void writeSimulations(Map<String, dynamic> json) =>
+      _enqueue((s) => s.writeSimulations(json));
+
   /// Removes the stored settings and goes back to the initial ones.
   Future<void> resetSettings() async {
     await ready;
@@ -217,7 +225,10 @@ class DioLensStore {
   /// redaction fields too when those lock redaction in this build.
   DioLensSettings _enforce(DioLensSettings settings) {
     final initial = _initialSettings;
-    settings = settings.copyWith(allowDelete: initial.allowDelete);
+    settings = settings.copyWith(
+      allowDelete: initial.allowDelete,
+      allowSimulation: initial.allowSimulation,
+    );
     if (!initial.isRedactionLocked) return settings;
     return settings.copyWith(
       lockRedaction: initial.lockRedaction,

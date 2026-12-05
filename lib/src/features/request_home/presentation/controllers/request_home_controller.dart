@@ -91,6 +91,21 @@ class RequestHomeController extends ChangeNotifier {
   /// Shows every method again.
   void clearMethods() => _updateParams(_params.copyWith(methods: const {}));
 
+  /// Shows only simulated requests, or every request again.
+  void setSimulatedOnly(bool simulatedOnly) => _updateParams(
+    _params.copyWith(simulatedOnly: simulatedOnly, simulationRuleId: null),
+  );
+
+  /// Shows only the requests simulated by the rule with [ruleId]; null shows
+  /// every request again.
+  void showSimulationRule(String? ruleId) => _updateParams(
+    _params.copyWith(
+      simulationRuleId: ruleId,
+      simulatedOnly: false,
+      status: RequestStatusFilter.all,
+    ),
+  );
+
   /// Applies [search] once typing pauses for [searchDebounce]; [immediate]
   /// applies it right away.
   void setSearch(String search, {bool immediate = false}) {

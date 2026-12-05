@@ -21,6 +21,12 @@ abstract class RequestFilterParams with _$RequestFilterParams {
     /// Text matched against method, host, path and query; empty matches
     /// everything.
     @Default('') String search,
+
+    /// Shows only simulated requests.
+    @Default(false) bool simulatedOnly,
+
+    /// Shows only requests simulated by the rule with this id.
+    String? simulationRuleId,
   }) = _RequestFilterParams;
 
   /// No filter: every request matches.
@@ -28,11 +34,20 @@ abstract class RequestFilterParams with _$RequestFilterParams {
 
   /// Whether nothing is filtered.
   bool get isEmpty =>
-      status == RequestStatusFilter.all && methods.isEmpty && search.isEmpty;
+      status == RequestStatusFilter.all &&
+      methods.isEmpty &&
+      search.isEmpty &&
+      !simulatedOnly &&
+      simulationRuleId == null;
 
   /// Whether [request] passes this filter.
   bool matches(RequestListItemEntity request) {
     if (!status.matches(request.statusClass)) return false;
+    final simulation = request.simulation;
+    if (simulatedOnly && simulation == null) return false;
+    if (simulationRuleId case final id? when simulation?.ruleId != id) {
+      return false;
+    }
     if (methods.isNotEmpty && !methods.contains(request.method.toUpperCase())) {
       return false;
     }

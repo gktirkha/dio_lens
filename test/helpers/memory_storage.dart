@@ -65,4 +65,14 @@ class MemoryStorage extends DioLensStorage {
 
   @override
   Future<void> clearSettings() async => settings = null;
+
+  Map<String, dynamic>? simulationsJson;
+
+  @override
+  Future<Map<String, dynamic>?> readSimulations() async =>
+      simulationsJson == null ? null : _copy(simulationsJson!);
+
+  @override
+  Future<void> writeSimulations(Map<String, dynamic> json) async =>
+      simulationsJson = _copy(json);
 }

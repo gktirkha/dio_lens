@@ -125,10 +125,14 @@ class DioLensSwitch extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.semanticLabel,
+    this.activeColor,
   });
 
   /// Whether the switch is on.
   final bool value;
+
+  /// Track color when on; the accent by default.
+  final Color? activeColor;
 
   /// Called with the new value on tap.
   final ValueChanged<bool> onChanged;
@@ -150,8 +154,10 @@ class DioLensSwitch extends StatelessWidget {
           height: 26,
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
-            color: value ? theme.accent : theme.surface3,
-            border: Border.all(color: value ? theme.accent : theme.border),
+            color: value ? activeColor ?? theme.accent : theme.surface3,
+            border: Border.all(
+              color: value ? activeColor ?? theme.accent : theme.border,
+            ),
             borderRadius: BorderRadius.circular(99),
           ),
           child: AnimatedAlign(

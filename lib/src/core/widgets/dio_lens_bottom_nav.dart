@@ -5,13 +5,20 @@ import '../../theme/dio_lens_theme.dart';
 /// One destination of a [DioLensBottomNav].
 class DioLensNavItem {
   /// Creates a destination.
-  const DioLensNavItem({required this.icon, required this.label});
+  const DioLensNavItem({
+    required this.icon,
+    required this.label,
+    this.dotColor,
+  });
 
   /// Icon above the label.
   final IconData icon;
 
   /// Label under the icon.
   final String label;
+
+  /// Color of a small dot on the icon; null shows none.
+  final Color? dotColor;
 }
 
 /// The bottom tab bar of the Dio Lens home: icon over label, accent when
@@ -88,7 +95,29 @@ class _NavButton extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(item.icon, size: 21, color: color),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(item.icon, size: 21, color: color),
+                  if (item.dotColor case final dot?)
+                    PositionedDirectional(
+                      top: -1,
+                      end: -3,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: dot,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.background,
+                            width: 1.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: 3),
               Text(
                 item.label,

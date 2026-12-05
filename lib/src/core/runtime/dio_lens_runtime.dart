@@ -14,6 +14,8 @@ import '../../features/share/domain/entities/dio_lens_share_content.dart';
 import '../../features/request_home/data/data_sources/request_home_local_data_source.dart';
 import '../../features/settings/data/data_sources/settings_local_data_source.dart';
 import '../../features/settings/domain/entities/dio_lens_settings.dart';
+import '../../features/simulation/data/dio_lens_simulation_store.dart';
+import '../../features/simulation/domain/entities/dio_lens_simulation_rule.dart';
 import '../../features/stats/data/data_sources/stats_local_data_source.dart';
 import '../../theme/dio_lens_theme_mode_controller.dart';
 import '../../theme/dio_lens_theme_scope.dart';
@@ -37,7 +39,9 @@ class DioLensRuntime {
     required DioLensStorage Function() storage,
     this.onExport,
     this.onShare,
-  }) : _storageFactory = storage;
+    List<DioLensSimulationRule> simulations = const [],
+  }) : _storageFactory = storage,
+       _simulationSeeds = simulations;
 
   /// The app's share handler; null copies the report to the clipboard.
   final DioLensShareCallback? onShare;
@@ -68,10 +72,27 @@ class DioLensRuntime {
     initialSettings: _initialSettings,
   );
 
+  final List<DioLensSimulationRule> _simulationSeeds;
+
+  /// API simulation rules, in memory and in storage.
+  late final DioLensSimulationStore simulations = DioLensSimulationStore(
+    store: store,
+    allowed: () => isSimulationAllowed,
+    seeds: _simulationSeeds,
+  );
+
+  /// Whether API simulation is available in this build: the UI is enabled and
+  /// the `allowSimulation` setting allows it.
+  bool get isSimulationAllowed =>
+      uiEnabled && _initialSettings.isSimulationAllowed;
+
   /// Wires the data sources, repositories and use cases of every feature.
   late final DioLensDependencies dependencies = DioLensDependencies(
     requestHomeDataSource: () => RequestHomeLocalDataSource(store),
-    statsDataSource: () => StatsLocalDataSource(store),
+    statsDataSource: () => StatsLocalDataSource(
+      store,
+      simulations: isSimulationAllowed ? simulations.state : null,
+    ),
     requestDetailDataSource: () => RequestDetailLocalDataSource(store),
     settingsDataSource: () => SettingsLocalDataSource(store),
     exportDataSource: () => ExportLocalDataSource(store),
@@ -135,6 +156,7 @@ class DioLensRuntime {
       replayUnavailableReason: replayer.unavailableReason,
       onShare: onShare,
       onOpenHome: () => _push(_home, replace: true),
+      simulations: isSimulationAllowed ? simulations : null,
     ),
   );
 
@@ -151,6 +173,7 @@ class DioLensRuntime {
         null,
     onExport: onExport == null ? null : exportToApp,
     onShare: onShare,
+    simulations: isSimulationAllowed ? simulations : null,
   );
 
   /// Every stored request in [format], built in memory.

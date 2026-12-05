@@ -44,6 +44,11 @@ _RequestDetailEntity _$RequestDetailEntityFromJson(Map<String, dynamic> json) =>
       clientName: json['client_name'] as String?,
       hasFileUpload: json['has_file_upload'] as bool? ?? false,
       requestBodyIncomplete: json['request_body_incomplete'] as bool? ?? false,
+      simulation: json['simulation'] == null
+          ? null
+          : RequestSimulationEntity.fromJson(
+              json['simulation'] as Map<String, dynamic>,
+            ),
     );
 
 Map<String, dynamic> _$RequestDetailEntityToJson(
@@ -72,6 +77,7 @@ Map<String, dynamic> _$RequestDetailEntityToJson(
   'client_name': instance.clientName,
   'has_file_upload': instance.hasFileUpload,
   'request_body_incomplete': instance.requestBodyIncomplete,
+  'simulation': instance.simulation?.toJson(),
 };
 
 const _$RequestStateEnumMap = {

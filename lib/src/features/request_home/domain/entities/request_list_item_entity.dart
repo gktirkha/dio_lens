@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/enums/request_state.dart';
 import '../../../../core/enums/request_status_class.dart';
+import '../../../simulation/domain/entities/request_simulation_entity.dart';
 
 part 'request_list_item_entity.freezed.dart';
 part 'request_list_item_entity.g.dart';
@@ -59,6 +60,9 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
     @JsonKey(name: 'request_body_incomplete')
     @Default(false)
     bool requestBodyIncomplete,
+
+    /// The simulation rule that faked this request; null for real requests.
+    @JsonKey(name: 'simulation') RequestSimulationEntity? simulation,
   }) = _RequestListItemEntity;
 
   /// Reads a row stored by `toJson`.

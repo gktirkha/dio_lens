@@ -40,6 +40,8 @@ const DioLensTheme dioLensDarkTheme = DioLensTheme(
   methodDeleteBackground: Color(0x29F35468),
   methodQuery: Color(0xFF2DD4BF),
   methodQueryBackground: Color(0x292DD4BF),
+  simulation: Color(0xFFE879F9),
+  simulationBackground: Color(0x26E879F9),
   jsonKey: Color(0xFF8FB0FF),
   jsonString: Color(0xFF36C976),
   jsonNumber: Color(0xFFE0AC55),

@@ -1,0 +1,1290 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/widgets/dio_lens_confirm_dialog.dart';
+import '../../../../core/widgets/dio_lens_icon_button.dart';
+import '../../../../core/widgets/dio_lens_sheet_route.dart';
+import '../../../../theme/dio_lens_theme.dart';
+import '../../../../theme/dio_lens_theme_scope.dart';
+import '../../../request_detail/domain/entities/request_detail_entity.dart';
+import '../../../settings/presentation/widgets/settings_widgets.dart';
+import '../../data/dio_lens_simulation_store.dart';
+import '../../domain/entities/dio_lens_simulation_rule.dart';
+import '../../domain/utils/simulation_labels.dart';
+import '../widgets/simulation_editor_fields.dart';
+import '../widgets/simulation_widgets.dart';
+
+/// The request a new rule starts from: its method, host, path and query, and
+/// its response body for "Use captured response".
+@immutable
+class SimulationSeed {
+  /// Creates a seed.
+  const SimulationSeed({
+    required this.method,
+    required this.host,
+    required this.path,
+    this.query = '',
+    this.requestId,
+    this.capturedBody,
+  });
+
+  /// The seed of a captured request.
+  factory SimulationSeed.fromRequest(RequestDetailEntity request) =>
+      SimulationSeed(
+        method: request.method,
+        host: request.host,
+        path: request.path,
+        query: request.query ?? '',
+        requestId: request.id,
+        capturedBody: switch (request.responseBody) {
+          null => null,
+          final String text => text,
+          final Object json => () {
+            try {
+              return const JsonEncoder.withIndent('  ').convert(json);
+            } catch (_) {
+              return null;
+            }
+          }(),
+        },
+      );
+
+  /// The seed of an existing rule's match.
+  factory SimulationSeed.fromMatch(DioLensSimulationMatch match) =>
+      SimulationSeed(
+        method: match.method == DioLensSimulationMatch.anyMethod
+            ? 'GET'
+            : match.method,
+        host: match.host,
+        path: match.path == DioLensSimulationMatch.anyPath ? '/' : match.path,
+        query: match.query ?? '',
+      );
+
+  /// Upper-case method.
+  final String method;
+
+  /// Host.
+  final String host;
+
+  /// Path.
+  final String path;
+
+  /// Query without `?`.
+  final String query;
+
+  /// Id of the captured request.
+  final String? requestId;
+
+  /// The captured response body, as text.
+  final String? capturedBody;
+}
+
+/// Opens the rule editor over the current Dio Lens page: [rule] to edit it,
+/// or a new rule made from [seed] (or empty). [confirmsDelete] says whether
+/// deleting asks first.
+Future<void> showSimulationEditor(
+  BuildContext context, {
+  required DioLensSimulationStore store,
+  DioLensSimulationRule? rule,
+  SimulationSeed? seed,
+  bool confirmsDelete = false,
+}) {
+  final themeController = DioLensThemeScope.controllerOf(context);
+  final mode = DioLensThemeScope.modeOf(context);
+  return Navigator.of(context).push(
+    DioLensSheetRoute<void>(
+      barrierLabel: MaterialLocalizations.of(context).scrimLabel,
+      builder: (_) => DioLensThemeScope(
+        controller: themeController,
+        mode: mode,
+        child: SimulationEditorSheet(
+          store: store,
+          rule: rule,
+          seed: seed,
+          confirmsDelete: confirmsDelete,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Which requests a rule matches, as picked in the editor.
+enum SimulationMatchPreset {
+  /// Method, host, path and query.
+  request,
+
+  /// Method, host and path; any query.
+  endpoint,
+
+  /// Host and path; any method.
+  path,
+
+  /// Every request to the host.
+  host,
+}
+
+/// Edits a simulation rule: which requests it matches, what happens, the
+/// delay and how often it applies.
+class SimulationEditorSheet extends StatefulWidget {
+  /// Creates the editor.
+  const SimulationEditorSheet({
+    super.key,
+    required this.store,
+    this.rule,
+    this.seed,
+    this.confirmsDelete = false,
+  });
+
+  /// Where the rule is saved.
+  final DioLensSimulationStore store;
+
+  /// The rule to edit; null makes a new one.
+  final DioLensSimulationRule? rule;
+
+  /// The request a new rule starts from.
+  final SimulationSeed? seed;
+
+  /// Whether Delete asks first.
+  final bool confirmsDelete;
+
+  @override
+  State<SimulationEditorSheet> createState() => _SimulationEditorSheetState();
+}
+
+class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
+  late DioLensSimulationRule _draft;
+  late final bool _isNew = widget.rule == null;
+  late SimulationSeed? _seed;
+  SimulationMatchPreset? _preset;
+  bool _advanced = false;
+  bool _headersOpen = false;
+  bool _nameEdited = false;
+  bool _statusPending = false;
+
+  late final TextEditingController _name;
+  late final TextEditingController _host;
+  late final TextEditingController _path;
+
+  static const _methods = [
+    DioLensSimulationMatch.anyMethod,
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+    'QUERY',
+    'HEAD',
+    'OPTIONS',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final rule = widget.rule;
+    _seed =
+        widget.seed ??
+        (rule == null ? null : SimulationSeed.fromMatch(rule.match));
+    if (rule != null) {
+      _draft = rule;
+      _nameEdited = true;
+      _preset = _presetOf(rule.match);
+    } else {
+      final seed = _seed;
+      final match = seed == null
+          ? const DioLensSimulationMatch(host: '')
+          : _matchFor(SimulationMatchPreset.endpoint, seed, ids: false);
+      _draft = DioLensSimulationRule(
+        id: widget.store.newRuleId(),
+        name: '',
+        match: match,
+        statusCode: 500,
+        sourceRequestId: seed?.requestId,
+      );
+      _preset = seed == null ? null : SimulationMatchPreset.endpoint;
+      _advanced = seed == null;
+      _draft = _draft.copyWith(name: _defaultName(_draft.match));
+    }
+    _name = TextEditingController(text: _draft.name);
+    _host = TextEditingController(text: _draft.match.host);
+    _path = TextEditingController(text: _draft.match.path);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _host.dispose();
+    _path.dispose();
+    super.dispose();
+  }
+
+  static SimulationMatchPreset _presetOf(DioLensSimulationMatch m) {
+    if (m.query != null) return SimulationMatchPreset.request;
+    final anyMethod = m.method == DioLensSimulationMatch.anyMethod;
+    if (anyMethod && m.path == DioLensSimulationMatch.anyPath) {
+      return SimulationMatchPreset.host;
+    }
+    if (anyMethod) return SimulationMatchPreset.path;
+    return SimulationMatchPreset.endpoint;
+  }
+
+  static DioLensSimulationMatch _matchFor(
+    SimulationMatchPreset preset,
+    SimulationSeed seed, {
+    required bool ids,
+  }) {
+    final path = ids
+        ? DioLensSimulationMatch.wildcardIds(seed.path)
+        : seed.path;
+    return switch (preset) {
+      SimulationMatchPreset.request => DioLensSimulationMatch(
+        method: seed.method,
+        host: seed.host,
+        path: path,
+        query: seed.query,
+        treatIdsAsWildcards: ids,
+      ),
+      SimulationMatchPreset.endpoint => DioLensSimulationMatch(
+        method: seed.method,
+        host: seed.host,
+        path: path,
+        treatIdsAsWildcards: ids,
+      ),
+      SimulationMatchPreset.path => DioLensSimulationMatch(
+        host: seed.host,
+        path: path,
+        treatIdsAsWildcards: ids,
+      ),
+      SimulationMatchPreset.host => DioLensSimulationMatch(host: seed.host),
+    };
+  }
+
+  static String _defaultName(DioLensSimulationMatch m) {
+    final method = m.method == DioLensSimulationMatch.anyMethod
+        ? ''
+        : '${m.method} ';
+    final path = m.path == DioLensSimulationMatch.anyPath
+        ? '${m.host}/*'
+        : m.path;
+    return '$method$path';
+  }
+
+  /// Applies [match]. [syncFields] writes it into the Host and Path fields;
+  /// false while the user types in them, so their text stays as typed.
+  void _setMatch(DioLensSimulationMatch match, {bool syncFields = true}) {
+    setState(() {
+      _draft = _draft.copyWith(match: match);
+      if (!_nameEdited) {
+        _draft = _draft.copyWith(name: _defaultName(match));
+        _name.text = _draft.name;
+      }
+      if (syncFields) {
+        if (_host.text != match.host) _host.text = match.host;
+        if (_path.text != match.path) _path.text = match.path;
+      }
+    });
+  }
+
+  void _pickPreset(SimulationMatchPreset preset) {
+    final seed = _seed;
+    if (seed == null) return;
+    _preset = preset;
+    _setMatch(_matchFor(preset, seed, ids: _draft.match.treatIdsAsWildcards));
+  }
+
+  void _setBehavior(DioLensSimulationBehavior behavior) {
+    setState(() {
+      var d = _draft.copyWith(behavior: behavior);
+      final keepReal = d.canKeepRealStatus;
+      if (!keepReal && d.statusCode == null) {
+        d = d.copyWith(
+          statusCode: behavior == DioLensSimulationBehavior.httpError
+              ? 500
+              : 200,
+        );
+      }
+      if (behavior == DioLensSimulationBehavior.realResponse &&
+          _draft.behavior != behavior) {
+        d = d.copyWith(clearStatusCode: true);
+      }
+      if (behavior == DioLensSimulationBehavior.mockResponse &&
+          d.bodyType == DioLensSimulatedBodyType.none) {
+        d = d.copyWith(bodyType: DioLensSimulatedBodyType.json);
+      }
+      _draft = d;
+    });
+  }
+
+  String? get _problem {
+    if (_draft.match.host.trim().isEmpty) return 'Add a host to match';
+    if (_statusPending &&
+        _draft.behavior != DioLensSimulationBehavior.networkFailure) {
+      return 'Type a status code from 100 to 599';
+    }
+    if (!_draft.changesSomething) {
+      return 'Change the status, a header or add a delay';
+    }
+    return null;
+  }
+
+  void _save() {
+    if (_problem != null) return;
+    final rule = _draft.copyWith(
+      name: _draft.name.trim().isEmpty
+          ? _defaultName(_draft.match)
+          : _draft.name.trim(),
+    );
+    widget.store.save(rule);
+    Navigator.of(context).pop();
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            rule.enabled ? 'Simulating ${rule.match.label}' : 'Rule saved',
+          ),
+          duration: const Duration(milliseconds: 1600),
+        ),
+      );
+  }
+
+  Future<void> _delete() async {
+    if (widget.confirmsDelete &&
+        !await showDioLensConfirmDialog(
+          context,
+          title: 'Delete simulation?',
+          message: 'Delete ${_draft.name}? This cannot be undone.',
+          action: 'Delete',
+        )) {
+      return;
+    }
+    widget.store.delete(_draft.id);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  void _duplicate() {
+    widget.store.save(_draft);
+    widget.store.duplicate(_draft.id);
+    Navigator.of(context).pop();
+  }
+
+  Map<String, String> get _autoHeaders {
+    if (_draft.callsServer ||
+        _draft.behavior == DioLensSimulationBehavior.networkFailure) {
+      return const {};
+    }
+    final malformed =
+        _draft.behavior == DioLensSimulationBehavior.malformedBody;
+    final body = malformed
+        ? malformedBodyLabel(_draft.malformedBody).body
+        : _draft.body;
+    final type = malformed
+        ? (_draft.malformedBody == DioLensMalformedBody.html
+              ? 'text/html; charset=utf-8'
+              : 'application/json; charset=utf-8')
+        : _draft.bodyType.contentType;
+    return {'Content-Type': ?type, 'Content-Length': '${utf8Length(body)}'};
+  }
+
+  static int utf8Length(String s) => const Utf8Encoder().convert(s).length;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    final height = MediaQuery.sizeOf(context).height;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: keyboard > 0 ? height - keyboard : height * 0.94,
+        ),
+        child: Material(
+          color: theme.surface,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: theme.border),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(top: 10, bottom: 2),
+                  decoration: BoxDecoration(
+                    color: theme.borderStrong,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              _Head(
+                title: _headersOpen
+                    ? 'Response headers'
+                    : _isNew
+                    ? 'Simulate'
+                    : _draft.name,
+                subtitle: _headersOpen
+                    ? _draft.name
+                    : _isNew
+                    ? 'New rule'
+                    : 'Edit rule',
+                enabled: _draft.enabled,
+                onBack: _headersOpen
+                    ? () => setState(() => _headersOpen = false)
+                    : null,
+                onEnabled: _headersOpen
+                    ? null
+                    : (v) =>
+                          setState(() => _draft = _draft.copyWith(enabled: v)),
+              ),
+              Flexible(child: _headersOpen ? _headersLayer() : _body(context)),
+              if (!_headersOpen) _footer(context),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _headersLayer() => SingleChildScrollView(
+    key: const PageStorageKey('headers'),
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    child: SimulationHeaderEditor(
+      edits: _draft.responseHeaders,
+      status: _draft.statusCode,
+      madeUp: !_draft.callsServer,
+      autoHeaders: _autoHeaders,
+      onChanged: (edits) =>
+          setState(() => _draft = _draft.copyWith(responseHeaders: edits)),
+    ),
+  );
+
+  Widget _body(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    final d = _draft;
+    final network = d.behavior == DioLensSimulationBehavior.networkFailure;
+    final conflict = _conflict();
+    // One column, not a lazy list: fields scrolled out of view (e.g. when
+    // the keyboard opens) keep their state.
+    return SingleChildScrollView(
+      key: const PageStorageKey('editor'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SimulationFieldLabel('Rule name'),
+          TextField(
+            controller: _name,
+            decoration: const InputDecoration(isDense: true),
+            onChanged: (v) {
+              _nameEdited = true;
+              _draft = _draft.copyWith(name: v);
+            },
+          ),
+          const SimulationSectionLabel('Which requests'),
+          if (_seed case final seed?)
+            for (final preset in SimulationMatchPreset.values)
+              SimulationChoiceCard(
+                title: switch (preset) {
+                  SimulationMatchPreset.request => 'This request',
+                  SimulationMatchPreset.endpoint => 'This endpoint',
+                  SimulationMatchPreset.path => 'This path, any method',
+                  SimulationMatchPreset.host => 'Whole host',
+                },
+                badge: preset == SimulationMatchPreset.endpoint
+                    ? 'Default'
+                    : null,
+                subtitle: _matchFor(
+                  preset,
+                  seed,
+                  ids: d.match.treatIdsAsWildcards,
+                ).label,
+                monoSubtitle: true,
+                selected: _preset == preset,
+                onTap: () => _pickPreset(preset),
+              ),
+          _Disclosure(
+            label: 'Advanced',
+            open: _advanced,
+            onTap: () => setState(() => _advanced = !_advanced),
+          ),
+          if (_advanced) ...[
+            const SimulationFieldLabel('Method'),
+            SettingsSelect<String>(
+              value: d.match.method,
+              options: _methods,
+              labelOf: (m) => m == DioLensSimulationMatch.anyMethod ? 'Any' : m,
+              onChanged: (m) {
+                _preset = null;
+                _setMatch(d.match.copyWith(method: m));
+              },
+              semanticLabel: 'Method',
+            ),
+            const SimulationFieldLabel('Host'),
+            TextField(
+              controller: _host,
+              keyboardType: TextInputType.url,
+              textDirection: TextDirection.ltr,
+              style: theme.monoTextStyle.copyWith(fontSize: 13),
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: 'api.example.com',
+              ),
+              onChanged: (v) {
+                _preset = null;
+                _setMatch(
+                  _draft.match.copyWith(host: v.trim()),
+                  syncFields: false,
+                );
+              },
+            ),
+            const SimulationFieldLabel('Path'),
+            TextField(
+              controller: _path,
+              keyboardType: TextInputType.url,
+              textDirection: TextDirection.ltr,
+              style: theme.monoTextStyle.copyWith(fontSize: 13),
+              decoration: const InputDecoration(
+                isDense: true,
+                hintText: '/v1/users/*  (* matches one segment)',
+              ),
+              onChanged: (v) {
+                _preset = null;
+                _setMatch(
+                  _draft.match.copyWith(
+                    path: v.trim().isEmpty ? '*' : v.trim(),
+                  ),
+                  syncFields: false,
+                );
+              },
+            ),
+            SettingsRow(
+              title: 'Treat IDs as wildcards',
+              description: 'Numbers and UUIDs in the path match any value',
+              control: DioLensSwitch(
+                value: d.match.treatIdsAsWildcards,
+                semanticLabel: 'Treat IDs as wildcards',
+                onChanged: (v) {
+                  final seed = _seed;
+                  if (seed != null && _preset != null) {
+                    _setMatch(_matchFor(_preset!, seed, ids: v));
+                  } else {
+                    _setMatch(
+                      d.match.copyWith(
+                        treatIdsAsWildcards: v,
+                        path: v
+                            ? DioLensSimulationMatch.wildcardIds(d.match.path)
+                            : d.match.path,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              _matchCount(),
+              style: TextStyle(fontSize: 11.5, color: theme.textFaint),
+            ),
+          ),
+          const SimulationSectionLabel('What happens'),
+          _BehaviorGrid(selected: d.behavior, onChanged: _setBehavior),
+          if (network) ..._networkPanel(theme) else ..._responsePanel(),
+          const SimulationSectionLabel('Delay'),
+          ..._delaySection(theme),
+          const SimulationSectionLabel('Apply'),
+          ..._applySection(theme),
+          if (conflict != null) ...[
+            const SizedBox(height: 12),
+            SimulationNote(conflict, warning: true),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _matchCount() {
+    if (_draft.match.host.isEmpty) return 'Add a host to match requests';
+    return 'Matches ${_draft.match.label}';
+  }
+
+  String? _conflict() {
+    final others = widget.store.overlapping(_draft);
+    if (others.isEmpty) return null;
+    final other = others.first;
+    final mine = _draft.match.specificity;
+    final theirs = other.match.specificity;
+    final state = other.enabled ? '' : ', which is off';
+    final verdict = mine > theirs
+        ? 'This rule is more specific and wins.'
+        : mine < theirs
+        ? 'That rule is more specific and wins for the requests both match.'
+        : 'Both are equally specific, so the newer one wins.';
+    final more = others.length > 1 ? ' (and ${others.length - 1} more)' : '';
+    return 'Also matched by ${other.name}$state '
+        '(${other.match.label})$more. $verdict';
+  }
+
+  List<Widget> _networkPanel(DioLensTheme theme) => [
+    const SizedBox(height: 4),
+    const SimulationNote(
+      'No response reaches the app, so there is no status code',
+    ),
+    for (final failure in DioLensNetworkFailure.values) ...[
+      SimulationChoiceCard(
+        title: networkFailureLabel(failure).title,
+        subtitle: networkFailureLabel(failure).description,
+        icon: switch (failure) {
+          DioLensNetworkFailure.connectionTimeout =>
+            Icons.hourglass_empty_rounded,
+          DioLensNetworkFailure.sendTimeout => Icons.upload_rounded,
+          DioLensNetworkFailure.receiveTimeout => Icons.schedule_rounded,
+          DioLensNetworkFailure.connectionError => Icons.wifi_off_rounded,
+          DioLensNetworkFailure.badCertificate => Icons.lock_outline_rounded,
+          DioLensNetworkFailure.cancel => Icons.block_rounded,
+        },
+        selected: _draft.networkFailure == failure,
+        onTap: () =>
+            setState(() => _draft = _draft.copyWith(networkFailure: failure)),
+      ),
+      if (_draft.networkFailure == failure && failure.isTimeout)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 28, bottom: 8),
+          child: SimulationSegmented<bool>(
+            options: const [true, false],
+            selected: _draft.waitForTimeout,
+            labelOf: (wait) =>
+                wait ? "Wait for the app's timeout" : 'Fail immediately',
+            onChanged: (wait) =>
+                setState(() => _draft = _draft.copyWith(waitForTimeout: wait)),
+          ),
+        ),
+    ],
+  ];
+
+  List<Widget> _responsePanel() {
+    final d = _draft;
+    final malformed = d.behavior == DioLensSimulationBehavior.malformedBody;
+    final madeUpBody =
+        d.behavior == DioLensSimulationBehavior.httpError ||
+        d.behavior == DioLensSimulationBehavior.mockResponse;
+    final headerCount = enabledEdits(d.responseHeaders).length;
+    return [
+      if (malformed) ...[
+        const SimulationFieldLabel('Source'),
+        SimulationSegmented<bool>(
+          options: const [false, true],
+          selected: d.corruptRealResponse,
+          labelOf: (corrupt) =>
+              corrupt ? 'Corrupt the real response' : 'Made-up body',
+          onChanged: (corrupt) => setState(() {
+            _draft = _draft.copyWith(corruptRealResponse: corrupt);
+            if (!corrupt && _draft.statusCode == null) {
+              _draft = _draft.copyWith(statusCode: 200);
+            }
+          }),
+        ),
+      ],
+      const SimulationFieldLabel('Status'),
+      SimulationStatusPicker(
+        key: ValueKey(('status', d.behavior)),
+        status: d.statusCode,
+        allowKeepReal: d.canKeepRealStatus,
+        errorsFirst: d.behavior == DioLensSimulationBehavior.httpError,
+        onPendingChanged: (pending) => setState(() => _statusPending = pending),
+        onChanged: (s) => setState(
+          () => _draft = s == null
+              ? _draft.copyWith(clearStatusCode: true)
+              : _draft.copyWith(statusCode: s),
+        ),
+      ),
+      if (d.behavior == DioLensSimulationBehavior.realResponse &&
+          d.statusCode != null)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: SimulationNote(
+            'The real body is kept; only the status changes',
+          ),
+        ),
+      if (malformed) ...[
+        const SimulationFieldLabel('Broken body'),
+        for (final kind in DioLensMalformedBody.values)
+          SimulationChoiceCard(
+            title: malformedBodyLabel(kind).title,
+            subtitle: malformedBodyLabel(kind).preview,
+            monoSubtitle: true,
+            selected: d.malformedBody == kind,
+            onTap: () =>
+                setState(() => _draft = _draft.copyWith(malformedBody: kind)),
+          ),
+      ],
+      const SizedBox(height: 10),
+      _NavRow(
+        title: 'Response headers',
+        subtitle: headerCount == 0
+            ? 'Add header'
+            : '$headerCount ${headerCount == 1 ? 'header' : 'headers'} changed',
+        onTap: () => setState(() => _headersOpen = true),
+      ),
+      if (madeUpBody) ...[
+        const SimulationFieldLabel('Response body'),
+        SimulationBodyEditor(
+          key: ValueKey(('body', d.behavior)),
+          type: d.bodyType,
+          text: d.body,
+          allowNone: d.behavior == DioLensSimulationBehavior.httpError,
+          captured: _seed?.capturedBody,
+          onChanged: (type, text) => setState(
+            () => _draft = _draft.copyWith(bodyType: type, body: text),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _delaySection(DioLensTheme theme) {
+    final delay = _draft.delay;
+    return [
+      SettingsRow(
+        title: 'Delay response',
+        description: 'Applies to every behavior',
+        control: DioLensSwitch(
+          value: delay != null,
+          semanticLabel: 'Delay response',
+          onChanged: (on) => setState(
+            () => _draft = on
+                ? _draft.copyWith(
+                    delay: const DioLensSimulationDelay.fixed(
+                      Duration(seconds: 2),
+                    ),
+                  )
+                : _draft.copyWith(clearDelay: true),
+          ),
+        ),
+      ),
+      if (delay != null) ...[
+        Row(
+          children: [
+            Expanded(
+              child: delay.isRange
+                  ? RangeSlider(
+                      values: RangeValues(_secs(delay.min), _secs(delay.max)),
+                      max: 30,
+                      divisions: 60,
+                      labels: RangeLabels(
+                        formatSeconds(delay.min),
+                        formatSeconds(delay.max),
+                      ),
+                      onChanged: (v) => setState(
+                        () => _draft = _draft.copyWith(
+                          delay: DioLensSimulationDelay(
+                            min: _dur(v.start),
+                            max: _dur(max(v.end, v.start + 0.5)),
+                          ),
+                        ),
+                      ),
+                    )
+                  : Slider(
+                      value: _secs(delay.min),
+                      max: 30,
+                      divisions: 60,
+                      label: formatSeconds(delay.min),
+                      onChanged: (v) => setState(
+                        () => _draft = _draft.copyWith(
+                          delay: DioLensSimulationDelay.fixed(_dur(v)),
+                        ),
+                      ),
+                    ),
+            ),
+            SizedBox(
+              width: 76,
+              child: Text(
+                delayLabel(delay),
+                textAlign: TextAlign.end,
+                style: theme.monoTextStyle.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: theme.text,
+                ),
+              ),
+            ),
+          ],
+        ),
+        SettingsRow(
+          title: 'Random range',
+          description: 'Picks a delay between two values each time',
+          control: DioLensSwitch(
+            value: delay.isRange,
+            semanticLabel: 'Random range',
+            onChanged: (range) => setState(
+              () => _draft = _draft.copyWith(
+                delay: range
+                    ? DioLensSimulationDelay(
+                        min: delay.min,
+                        max: delay.min + const Duration(seconds: 2),
+                      )
+                    : DioLensSimulationDelay.fixed(delay.min),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  static double _secs(Duration d) =>
+      (d.inMilliseconds / 1000).clamp(0, 30).toDouble();
+  static Duration _dur(double s) => Duration(milliseconds: (s * 1000).round());
+
+  List<Widget> _applySection(DioLensTheme theme) {
+    final limit = _draft.limit;
+    return [
+      SimulationSegmented<DioLensSimulationLimitMode>(
+        options: DioLensSimulationLimitMode.values,
+        selected: limit.mode,
+        labelOf: (m) => switch (m) {
+          DioLensSimulationLimitMode.always => 'Always',
+          DioLensSimulationLimitMode.next => 'Next N',
+          DioLensSimulationLimitMode.percent => 'Sometimes',
+        },
+        onChanged: (m) => setState(
+          () => _draft = _draft.copyWith(limit: limit.copyWith(mode: m)),
+        ),
+      ),
+      if (limit.mode == DioLensSimulationLimitMode.next)
+        SettingsRow(
+          title:
+              'Next ${limit.count} ${limit.count == 1 ? 'request' : 'requests'}',
+          description: 'Then the rule turns itself off',
+          control: SettingsMiniStepper(
+            label: '${limit.count}',
+            semanticName: 'request count',
+            onDecrease: limit.count > 1
+                ? () => setState(
+                    () => _draft = _draft.copyWith(
+                      limit: limit.copyWith(
+                        count: limit.count - 1,
+                        remaining: limit.count - 1,
+                      ),
+                    ),
+                  )
+                : null,
+            onIncrease: limit.count < 99
+                ? () => setState(
+                    () => _draft = _draft.copyWith(
+                      limit: limit.copyWith(
+                        count: limit.count + 1,
+                        remaining: limit.count + 1,
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+        ),
+      if (limit.mode == DioLensSimulationLimitMode.percent) ...[
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: Slider(
+                value: limit.percent.toDouble(),
+                min: 5,
+                max: 100,
+                divisions: 19,
+                label: '${limit.percent}%',
+                onChanged: (v) => setState(
+                  () => _draft = _draft.copyWith(
+                    limit: limit.copyWith(percent: v.round()),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 120,
+              child: Text(
+                '${limit.percent}% of requests',
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: theme.text,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ];
+  }
+
+  Widget _footer(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    final problem = _problem;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        10,
+        16,
+        12 + MediaQuery.paddingOf(context).bottom,
+      ),
+      decoration: BoxDecoration(
+        color: theme.surface,
+        border: Border(top: BorderSide(color: theme.border)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (problem != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                problem,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: theme.warning),
+              ),
+            ),
+          Row(
+            children: [
+              if (!_isNew) ...[
+                OutlinedButton.icon(
+                  onPressed: _delete,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                  label: const Text('Delete'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.danger,
+                    backgroundColor: theme.dangerBackground,
+                    side: BorderSide(
+                      color: theme.danger.withValues(alpha: 0.4),
+                    ),
+                    minimumSize: const Size(0, 44),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _duplicate,
+                  icon: const Icon(Icons.copy_rounded, size: 17),
+                  label: const Text('Duplicate'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.text,
+                    backgroundColor: theme.surface2,
+                    side: BorderSide(color: theme.border),
+                    minimumSize: const Size(0, 44),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: FilledButton(
+                  onPressed: problem == null ? _save : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: theme.accent,
+                    foregroundColor: theme.onAccent,
+                    minimumSize: const Size(0, 44),
+                  ),
+                  child: const Text('Save'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Head extends StatelessWidget {
+  const _Head({
+    required this.title,
+    required this.subtitle,
+    required this.enabled,
+    required this.onEnabled,
+    this.onBack,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool enabled;
+  final ValueChanged<bool>? onEnabled;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 8),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.border)),
+      ),
+      child: Row(
+        children: [
+          if (onBack case final onBack?) ...[
+            DioLensIconButton(
+              icon: Icons.chevron_left_rounded,
+              tooltip: 'Back to rule',
+              onPressed: onBack,
+            ),
+            const SizedBox(width: 4),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: theme.text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: theme.textFaint),
+                ),
+              ],
+            ),
+          ),
+          if (onEnabled case final onEnabled?)
+            DioLensSwitch(
+              value: enabled,
+              semanticLabel: 'Rule enabled',
+              onChanged: onEnabled,
+            ),
+          const SizedBox(width: 4),
+          DioLensIconButton(
+            icon: Icons.close_rounded,
+            tooltip: 'Close editor',
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Disclosure extends StatelessWidget {
+  const _Disclosure({
+    required this.label,
+    required this.open,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            AnimatedRotation(
+              turns: open ? 0.25 : 0,
+              duration: const Duration(milliseconds: 150),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: theme.textMuted,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: theme.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavRow extends StatelessWidget {
+  const _NavRow({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Material(
+      color: theme.surface2,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: theme.border),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: theme.text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 11.5, color: theme.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: theme.textFaint,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BehaviorGrid extends StatelessWidget {
+  const _BehaviorGrid({required this.selected, required this.onChanged});
+
+  final DioLensSimulationBehavior selected;
+  final ValueChanged<DioLensSimulationBehavior> onChanged;
+
+  static IconData _icon(DioLensSimulationBehavior b) => switch (b) {
+    DioLensSimulationBehavior.realResponse => Icons.public_rounded,
+    DioLensSimulationBehavior.httpError => Icons.warning_amber_rounded,
+    DioLensSimulationBehavior.networkFailure => Icons.wifi_off_rounded,
+    DioLensSimulationBehavior.malformedBody => Icons.code_rounded,
+    DioLensSimulationBehavior.mockResponse => Icons.inventory_2_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    const all = DioLensSimulationBehavior.values;
+    Widget option(DioLensSimulationBehavior b) => _BehaviorTile(
+      label: behaviorLabel(b),
+      icon: _icon(b),
+      selected: selected == b,
+      onTap: () => onChanged(b),
+    );
+    return Column(
+      children: [
+        for (var i = 0; i < all.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: SizedBox(height: 42, child: option(all[i]))),
+              if (i + 1 < all.length) ...[
+                const SizedBox(width: 8),
+                Expanded(child: option(all[i + 1])),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _BehaviorTile extends StatelessWidget {
+  const _BehaviorTile({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    final color = selected ? theme.accent : theme.text;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected
+            ? Color.alphaBlend(
+                theme.accent.withValues(alpha: 0.12),
+                theme.surface2,
+              )
+            : theme.surface2,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: selected ? theme.accent : theme.border),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 16,
+                    color: selected ? theme.accent : theme.textMuted,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

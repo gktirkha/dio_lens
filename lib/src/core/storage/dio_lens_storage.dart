@@ -39,4 +39,15 @@ abstract class DioLensStorage {
 
   /// Removes the stored settings.
   Future<void> clearSettings();
+
+  /// The stored API simulation rules and their switches, or null when none
+  /// were saved yet. Override it, with [writeSimulations], to keep rules
+  /// across launches; by default they are kept in memory only.
+  Future<Map<String, dynamic>?> readSimulations() async => _simulations[this];
+
+  /// Stores the API simulation rules [json].
+  Future<void> writeSimulations(Map<String, dynamic> json) async =>
+      _simulations[this] = json;
+
+  static final Expando<Map<String, dynamic>> _simulations = Expando();
 }

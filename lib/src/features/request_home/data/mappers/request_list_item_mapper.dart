@@ -19,5 +19,6 @@ extension RequestListItemMapper on RequestDetailEntity {
     responseContentType: responseContentType,
     hasFileUpload: hasFileUpload,
     requestBodyIncomplete: requestBodyIncomplete,
+    simulation: simulation,
   );
 }

@@ -1,0 +1,287 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
+import '../domain/entities/dio_lens_simulation_rule.dart';
+import '../domain/entities/request_simulation_entity.dart';
+import '../domain/utils/simulation_labels.dart';
+import 'dio_lens_simulation_store.dart';
+
+/// Wraps a Dio's [HttpClientAdapter] and applies simulation rules to matching
+/// requests. A simulated request still goes through Dio's own pipeline: the
+/// app's interceptors, the transformer (so a malformed body fails to parse as
+/// a real one would) and `validateStatus`.
+class DioLensSimulationAdapter implements HttpClientAdapter {
+  /// Wraps [inner]; [store] gives the rules, or null when Dio Lens is not set
+  /// up.
+  DioLensSimulationAdapter(this.inner, {required this._store, Random? random})
+    : _random = random ?? Random();
+
+  /// The app's own adapter, which makes the real calls.
+  final HttpClientAdapter inner;
+
+  final DioLensSimulationStore? Function() _store;
+  final Random _random;
+
+  /// Key of the [RequestSimulationEntity] put in `RequestOptions.extra` when
+  /// a rule fires.
+  static const String extraKey = 'dio_lens_simulation';
+
+  /// Wraps [dio]'s adapter once; later calls keep the existing wrapper.
+  static void install(
+    Dio dio, {
+    required DioLensSimulationStore? Function() store,
+  }) {
+    if (dio.httpClientAdapter is DioLensSimulationAdapter) return;
+    dio.httpClientAdapter = DioLensSimulationAdapter(
+      dio.httpClientAdapter,
+      store: store,
+    );
+  }
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final store = _store();
+    if (store == null || !store.isAllowed) {
+      return inner.fetch(options, requestStream, cancelFuture);
+    }
+    // Await only while loading: once loaded, rules are read synchronously.
+    if (!store.isLoaded) await store.ready;
+    final rule = store.take(options.method, options.uri);
+    if (rule == null) return inner.fetch(options, requestStream, cancelFuture);
+
+    options.extra[extraKey] = RequestSimulationEntity(
+      ruleId: rule.id,
+      ruleName: rule.name,
+      behavior: rule.behavior.name,
+      effect: simulationChips(rule).join(' · '),
+      headerChanges: headerChangeLabels(rule.responseHeaders),
+    );
+
+    if (rule.delay case final delay?) {
+      await _wait(_pick(delay), options, cancelFuture);
+    }
+
+    return switch (rule.behavior) {
+      DioLensSimulationBehavior.networkFailure => _fail(
+        rule,
+        options,
+        requestStream,
+        cancelFuture,
+      ),
+      DioLensSimulationBehavior.realResponse => _real(
+        rule,
+        options,
+        requestStream,
+        cancelFuture,
+      ),
+      DioLensSimulationBehavior.malformedBody when rule.corruptRealResponse =>
+        _corrupt(rule, options, requestStream, cancelFuture),
+      _ => _madeUp(rule, options, requestStream),
+    };
+  }
+
+  @override
+  void close({bool force = false}) => inner.close(force: force);
+
+  Duration _pick(DioLensSimulationDelay delay) {
+    if (!delay.isRange) return delay.min;
+    final span = delay.max.inMilliseconds - delay.min.inMilliseconds;
+    return delay.min + Duration(milliseconds: _random.nextInt(span + 1));
+  }
+
+  Future<void> _wait(
+    Duration duration,
+    RequestOptions options,
+    Future<void>? cancelFuture,
+  ) async {
+    if (duration <= Duration.zero) return;
+    final timer = Future<void>.delayed(duration);
+    if (cancelFuture == null) return timer;
+    var cancelled = false;
+    await Future.any([timer, cancelFuture.then((_) => cancelled = true)]);
+    if (cancelled) {
+      throw DioException.requestCancelled(
+        requestOptions: options,
+        reason: options.cancelToken?.cancelError?.error,
+      );
+    }
+  }
+
+  Future<ResponseBody> _fail(
+    DioLensSimulationRule rule,
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    await _drain(requestStream);
+    final failure = rule.networkFailure;
+    Duration? timeout;
+    if (failure.isTimeout) {
+      timeout = switch (failure) {
+        DioLensNetworkFailure.connectionTimeout => options.connectTimeout,
+        DioLensNetworkFailure.sendTimeout => options.sendTimeout,
+        _ => options.receiveTimeout,
+      };
+      if (rule.waitForTimeout && timeout != null && timeout > Duration.zero) {
+        await _wait(timeout, options, cancelFuture);
+      }
+    }
+    final shown = timeout ?? Duration.zero;
+    throw switch (failure) {
+      DioLensNetworkFailure.connectionTimeout => DioException.connectionTimeout(
+        timeout: shown,
+        requestOptions: options,
+      ),
+      DioLensNetworkFailure.sendTimeout => DioException.sendTimeout(
+        timeout: shown,
+        requestOptions: options,
+      ),
+      DioLensNetworkFailure.receiveTimeout => DioException.receiveTimeout(
+        timeout: shown,
+        requestOptions: options,
+      ),
+      DioLensNetworkFailure.connectionError => DioException.connectionError(
+        requestOptions: options,
+        reason: "Failed host lookup: '${options.uri.host}' (simulated).",
+      ),
+      DioLensNetworkFailure.badCertificate => DioException.badCertificate(
+        requestOptions: options,
+      ),
+      DioLensNetworkFailure.cancel => DioException.requestCancelled(
+        requestOptions: options,
+        reason: 'Cancelled by a Dio Lens simulation.',
+      ),
+    };
+  }
+
+  Future<ResponseBody> _real(
+    DioLensSimulationRule rule,
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final response = await inner.fetch(options, requestStream, cancelFuture);
+    if (rule.statusCode case final status?) {
+      response
+        ..statusCode = status
+        ..statusMessage = statusReason(status);
+    }
+    response.headers = applyHeaderEdits(response.headers, rule.responseHeaders);
+    return response;
+  }
+
+  Future<ResponseBody> _corrupt(
+    DioLensSimulationRule rule,
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final response = await inner.fetch(options, requestStream, cancelFuture);
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in response.stream) {
+      builder.add(chunk);
+    }
+    final real = builder.takeBytes();
+    final List<int> bytes;
+    var headers = response.headers;
+    switch (rule.malformedBody) {
+      case DioLensMalformedBody.invalidJson:
+        final cut = real.isEmpty ? 0 : max(1, real.length - 1);
+        bytes = [...real.take(cut), ...utf8.encode(', "')];
+      case DioLensMalformedBody.truncated:
+        bytes = real.take(real.length ~/ 2).toList();
+      case DioLensMalformedBody.empty:
+        bytes = const [];
+      case DioLensMalformedBody.html:
+        bytes = utf8.encode(malformedBodyLabel(rule.malformedBody).body);
+        headers = {
+          ...headers,
+          Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+        };
+    }
+    headers = {
+      ...headers,
+      Headers.contentLengthHeader: ['${bytes.length}'],
+    };
+    final status = rule.statusCode ?? response.statusCode;
+    return ResponseBody.fromBytes(
+      bytes,
+      status,
+      statusMessage: rule.statusCode == null
+          ? response.statusMessage
+          : statusReason(status),
+      headers: applyHeaderEdits(headers, rule.responseHeaders),
+    );
+  }
+
+  Future<ResponseBody> _madeUp(
+    DioLensSimulationRule rule,
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+  ) async {
+    await _drain(requestStream);
+    final malformed = rule.behavior == DioLensSimulationBehavior.malformedBody;
+    final status =
+        rule.statusCode ??
+        (rule.behavior == DioLensSimulationBehavior.httpError ? 500 : 200);
+    final String body;
+    final String? contentType;
+    if (malformed) {
+      body = malformedBodyLabel(rule.malformedBody).body;
+      contentType = rule.malformedBody == DioLensMalformedBody.html
+          ? 'text/html; charset=utf-8'
+          : 'application/json; charset=utf-8';
+    } else {
+      body = rule.bodyType == DioLensSimulatedBodyType.none ? '' : rule.body;
+      contentType = rule.bodyType.contentType;
+    }
+    final noBody = status == 204 || status == 304;
+    final bytes = noBody ? const <int>[] : utf8.encode(body);
+    final headers = <String, List<String>>{
+      if (contentType != null && !noBody)
+        Headers.contentTypeHeader: [contentType],
+      if (!noBody) Headers.contentLengthHeader: ['${bytes.length}'],
+    };
+    return ResponseBody.fromBytes(
+      bytes,
+      status,
+      statusMessage: statusReason(status),
+      headers: applyHeaderEdits(headers, rule.responseHeaders),
+    );
+  }
+
+  static Future<void> _drain(Stream<Uint8List>? stream) async {
+    if (stream == null) return;
+    await stream.drain<void>();
+  }
+
+  /// [headers] (lower-case names) with [edits] applied in order.
+  static Map<String, List<String>> applyHeaderEdits(
+    Map<String, List<String>> headers,
+    List<DioLensHeaderEdit> edits,
+  ) {
+    final out = <String, List<String>>{
+      for (final e in headers.entries) e.key.toLowerCase(): [...e.value],
+    };
+    for (final edit in enabledEdits(edits)) {
+      final name = edit.name.trim().toLowerCase();
+      switch (edit.op) {
+        case DioLensHeaderOp.remove:
+          out.remove(name);
+        case DioLensHeaderOp.set:
+          out[name] = [edit.value];
+        case DioLensHeaderOp.add:
+          (out[name] ??= []).add(edit.value);
+      }
+    }
+    return out;
+  }
+}

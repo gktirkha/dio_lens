@@ -7,6 +7,8 @@ import '../../settings/domain/entities/dio_lens_settings.dart';
 import '../../settings/domain/enums/dio_lens_redaction_target.dart';
 import '../../settings/domain/utils/request_redactor.dart';
 import '../domain/entities/dio_lens_console_settings.dart';
+import '../../simulation/data/dio_lens_simulation_adapter.dart';
+import '../../simulation/domain/entities/request_simulation_entity.dart';
 
 /// Console logger for Dio requests similar to pretty_dio_logger.
 class DioLensConsoleLogger {
@@ -143,7 +145,7 @@ class DioLensConsoleLogger {
     _printBoxed(
       header: _withState(
         'RESPONSE',
-        '${response.requestOptions.method} ║ Status: ${response.statusCode} ${response.statusMessage ?? ''}  ║ Time: ${_calculateTimeDifference(response.requestOptions.extra)} ms',
+        '${_simulated(response.requestOptions)}${response.requestOptions.method} ║ Status: ${response.statusCode} ${response.statusMessage ?? ''}  ║ Time: ${_calculateTimeDifference(response.requestOptions.extra)} ms',
       ),
       text: _maskUrl(response.requestOptions.uri, dioSettings),
     );
@@ -184,7 +186,7 @@ class DioLensConsoleLogger {
       _printBoxed(
         header: _withState(
           'ERROR',
-          'DioError ║ Status: ${response?.statusCode} ${response?.statusMessage ?? ''} ║ Time: ${_calculateTimeDifference(err.requestOptions.extra)} ms',
+          '${_simulated(err.requestOptions)}DioError ║ Status: ${response?.statusCode} ${response?.statusMessage ?? ''} ║ Time: ${_calculateTimeDifference(err.requestOptions.extra)} ms',
         ),
         text: uri == null ? null : _maskUrl(uri, dioSettings),
       );
@@ -219,7 +221,10 @@ class DioLensConsoleLogger {
       }
     } else {
       _printBoxed(
-        header: _withState('ERROR', 'DioError ║ ${err.type}'),
+        header: _withState(
+          'ERROR',
+          '${_simulated(err.requestOptions)}DioError ║ ${err.type}',
+        ),
         text: err.message,
       );
       if (err.response?.data != null && _settings.responseBody) {
@@ -309,6 +314,14 @@ class DioLensConsoleLogger {
     }
     return result;
   }
+
+  /// `[simulated: Users down] ` when a simulation rule answered.
+  static String _simulated(RequestOptions options) =>
+      switch (options.extra[DioLensSimulationAdapter.extraKey]) {
+        final RequestSimulationEntity simulation =>
+          '[simulated: ${simulation.ruleName}] ',
+        _ => '',
+      };
 
   int _calculateTimeDifference(Map<String, dynamic> extra) {
     final triggerTime = extra[_timeStampKey];

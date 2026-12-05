@@ -5,6 +5,7 @@ import '../../../../core/navigation/dio_lens_navigator.dart';
 import '../../../../core/utils/format_utils.dart';
 import '../../../../core/widgets/dio_lens_refresh_indicator.dart';
 import '../../../../theme/dio_lens_theme.dart';
+import '../../../settings/presentation/widgets/settings_widgets.dart';
 import '../../domain/entities/request_stats_entity.dart';
 import '../controllers/stats_controller.dart';
 import '../models/stats_ranking.dart';
@@ -27,7 +28,16 @@ class StatsPage extends StatelessWidget {
     this.onClearAll,
     this.showClearAll = true,
     this.onMinimize,
+    this.includeSimulated,
+    this.onIncludeSimulated,
   });
+
+  /// Whether simulated requests are counted; null hides the switch
+  /// (simulation is not available).
+  final bool? includeSimulated;
+
+  /// Turns counting simulated requests on or off.
+  final ValueChanged<bool>? onIncludeSimulated;
 
   /// Owned by the caller, which also disposes it.
   final StatsController controller;
@@ -64,6 +74,8 @@ class StatsPage extends StatelessWidget {
               showClearAll: showClearAll,
               onMinimize: onMinimize,
             ),
+            if (includeSimulated case final include?)
+              _IncludeSimulated(value: include, onChanged: onIncludeSimulated),
             Expanded(
               child: ListenableBuilder(
                 listenable: controller,
@@ -199,6 +211,56 @@ class _EmptyStats extends StatelessWidget {
               height: 1.5,
               color: theme.textMuted,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IncludeSimulated extends StatelessWidget {
+  const _IncludeSimulated({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.border)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.science_outlined, size: 16, color: theme.simulation),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Include simulated',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: theme.text,
+                  ),
+                ),
+                Text(
+                  value
+                      ? 'Fake responses count toward these stats'
+                      : 'Simulated requests are left out',
+                  style: TextStyle(fontSize: 11.5, color: theme.textFaint),
+                ),
+              ],
+            ),
+          ),
+          DioLensSwitch(
+            value: value,
+            semanticLabel: 'Include simulated requests',
+            onChanged: (v) => onChanged?.call(v),
           ),
         ],
       ),

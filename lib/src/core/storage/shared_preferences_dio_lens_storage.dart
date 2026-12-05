@@ -30,6 +30,7 @@ class SharedPreferencesDioLensStorage extends DioLensStorage
 
   String get _idsKey => '$keyPrefix.request_ids';
   String get _settingsKey => '$keyPrefix.settings';
+  String get _simulationsKey => '$keyPrefix.simulations';
   String _requestKey(String id) => '$keyPrefix.request.$id';
   String _summaryKey(String id) => '$keyPrefix.summary.$id';
 
@@ -189,6 +190,16 @@ class SharedPreferencesDioLensStorage extends DioLensStorage
 
   @override
   Future<void> clearSettings() => _preferences.remove(_settingsKey);
+
+  @override
+  Future<Map<String, dynamic>?> readSimulations() async {
+    final raw = await _preferences.getString(_simulationsKey);
+    return raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
+  }
+
+  @override
+  Future<void> writeSimulations(Map<String, dynamic> json) =>
+      _preferences.setString(_simulationsKey, jsonEncode(json));
 
   static Map<String, dynamic>? _decode(String raw) {
     try {

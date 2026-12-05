@@ -1,3 +1,47 @@
+## 3.1.0
+
+- **API simulation.** Fake what an API returns, without touching the
+  backend: open a request and tap **Simulate**, or add a rule in the new
+  **Simulations** tab. A rule applies to every matching request until it is
+  turned off.
+  - **Matching:** this exact request, this endpoint (the default), this path
+    with any method, or the whole host. `*` matches one path segment, and
+    "Treat IDs as wildcards" turns numbers and UUIDs into `*`.
+  - **Behaviors:**
+    - real response, with a changed status, headers or delay;
+    - HTTP error, with any status and an optional JSON, text or HTML body;
+    - network failure: a timeout (waiting for the request's own timeout or
+      failing at once), no connection, a bad certificate or a cancel;
+    - malformed body: invalid JSON, truncated, empty, or HTML instead of
+      JSON, made up or corrupting the real response;
+    - mock response.
+  - Response headers can be set, added or removed. Each rule also takes a
+    fixed or random delay, and applies always, to the next N requests, or
+    to a percentage of them.
+  - Simulated calls go through Dio's real pipeline: your interceptors run, the
+    transformer parses the body and `validateStatus` decides success. It
+    needs `DioLensInterceptor(dio: dio)`.
+- Simulated requests are marked:
+  - a stripe, a SIM tag and the rule's effect on list rows;
+  - a Simulated tag on the detail page and the request-finished banner;
+  - a Simulation box in the Overview tab, with "Turn off this rule";
+  - a Simulated filter chip, and a filter for the requests of one rule;
+  - a `[simulated: <rule name>]` prefix in console logs.
+- Stats leave simulated requests out unless "Include simulated" is on.
+- The Simulations tab has a master pause switch, filters, search, and Delete,
+  Edit, Duplicate and Show requests on each rule.
+- New `allowSimulation` setting, a code-only `DioLensMode` (default `debug`).
+  Outside its build modes no rule applies and the Simulations tab is hidden.
+- New API:
+  - `DioLens.init(simulations: [...])` adds starting rules, once each by id;
+  - `DioLens.simulations`, `addSimulation`, `setSimulationEnabled`,
+    `removeSimulation` and `pauseSimulations`;
+  - `DioLensSimulationRule` and its related types.
+- `DioLensStorage` gains `readSimulations` and `writeSimulations`. They keep
+  rules in memory by default, so existing custom storages still compile;
+  override them to keep rules across launches. The default storage
+  persists them.
+
 ## 3.0.1
 
 - The Requests and Stats tabs have a back button at the start of their

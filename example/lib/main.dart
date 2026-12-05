@@ -49,6 +49,7 @@ void main() {
       maxBodyBytes: 10240,
       themeMode: .system,
       lockRedaction: .disabled,
+      allowSimulation: .debugProfile,
       redactionTargets: {...DioLensRedactionTarget.values},
     ),
     // Recording, the UI and console logs in debug and profile builds (for

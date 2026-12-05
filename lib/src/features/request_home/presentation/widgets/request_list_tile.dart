@@ -6,6 +6,7 @@ import '../../../../core/utils/ltr_content.dart';
 import '../../../../core/widgets/method_chip.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../theme/dio_lens_theme.dart';
+import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/utils/request_redactor.dart';
 import '../../domain/entities/request_list_item_entity.dart';
@@ -53,6 +54,7 @@ class RequestListTile extends StatelessWidget {
     final query = _maskedQuery(item.query, settings);
     final ltrAlign = LtrContent.align(context);
 
+    final simulation = item.simulation;
     return Material(
       color: theme.background,
       child: InkWell(
@@ -60,98 +62,140 @@ class RequestListTile extends StatelessWidget {
         hoverColor: theme.surface2,
         highlightColor: theme.surface2,
         splashColor: theme.surface3,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  MethodChip(method: item.method),
-                  const SizedBox(width: 8),
-                  StatusBadge(
-                    statusClass: item.statusClass,
-                    statusCode: item.statusCode,
+        child: Container(
+          decoration: simulation == null
+              ? null
+              : BoxDecoration(
+                  border: BorderDirectional(
+                    start: BorderSide(color: theme.simulation, width: 3),
                   ),
-                  const Spacer(),
-                  Text(
-                    FormatUtils.relativeTime(item.startedAt),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: theme.textFaint,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text.rich(
-                TextSpan(
-                  text: item.path,
+                ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    if (query != null)
-                      TextSpan(
-                        text: '?$query',
-                        style: TextStyle(
-                          color: theme.textFaint,
-                          fontWeight: FontWeight.w400,
-                        ),
+                    MethodChip(method: item.method),
+                    const SizedBox(width: 8),
+                    StatusBadge(
+                      statusClass: item.statusClass,
+                      statusCode: item.statusCode,
+                    ),
+                    if (simulation != null) ...[
+                      const SizedBox(width: 6),
+                      SimulationTag(short: true, ruleName: simulation.ruleName),
+                    ],
+                    const Spacer(),
+                    Text(
+                      FormatUtils.relativeTime(item.startedAt),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: theme.textFaint,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
+                    ),
                   ],
                 ),
-                textDirection: LtrContent.direction,
-                textAlign: ltrAlign,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: mono.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                item.host,
-                textDirection: LtrContent.direction,
-                textAlign: ltrAlign,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: mono.copyWith(fontSize: 12, color: theme.textMuted),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(child: _Meta(item: item)),
-                  if (onDelete case final onDelete?)
-                    _RowAction(
-                      icon: Icons.delete_outline_rounded,
-                      tooltip: 'Delete request',
-                      onTap: onDelete,
-                      danger: true,
+                const SizedBox(height: 6),
+                Text.rich(
+                  TextSpan(
+                    text: item.path,
+                    children: [
+                      if (query != null)
+                        TextSpan(
+                          text: '?$query',
+                          style: TextStyle(
+                            color: theme.textFaint,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                    ],
+                  ),
+                  textDirection: LtrContent.direction,
+                  textAlign: ltrAlign,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: mono.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.host,
+                  textDirection: LtrContent.direction,
+                  textAlign: ltrAlign,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mono.copyWith(fontSize: 12, color: theme.textMuted),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: simulation == null
+                          ? _Meta(item: item)
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _Meta(item: item),
+                                const SizedBox(height: 2),
+                                Text(
+                                  [
+                                    simulation.ruleName,
+                                    if (simulation.effect.isNotEmpty &&
+                                        simulation.effect !=
+                                            simulation.ruleName)
+                                      simulation.effect,
+                                  ].join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.simulation,
+                                  ),
+                                ),
+                              ],
+                            ),
                     ),
-                  if (onShare case final onShare?) ...[
-                    if (onDelete != null) const SizedBox(width: 6),
-                    _RowAction(
-                      icon: Icons.ios_share_rounded,
-                      tooltip: 'Share request',
-                      onTap: onShare,
-                    ),
+                    if (onDelete case final onDelete?)
+                      _RowAction(
+                        icon: Icons.delete_outline_rounded,
+                        tooltip: 'Delete request',
+                        onTap: onDelete,
+                        danger: true,
+                      ),
+                    if (onShare case final onShare?) ...[
+                      if (onDelete != null) const SizedBox(width: 6),
+                      _RowAction(
+                        icon: Icons.ios_share_rounded,
+                        tooltip: 'Share request',
+                        onTap: onShare,
+                      ),
+                    ],
+                    if (onCopyCurl case final onCopyCurl?) ...[
+                      const SizedBox(width: 6),
+                      _RowAction(
+                        icon: Icons.content_copy_rounded,
+                        tooltip: 'Copy cURL',
+                        onTap: onCopyCurl,
+                      ),
+                    ],
+                    if (onReplay case final onReplay?) ...[
+                      const SizedBox(width: 6),
+                      _RowAction(
+                        icon: Icons.replay_rounded,
+                        tooltip: 'Replay request',
+                        onTap: onReplay,
+                      ),
+                    ],
                   ],
-                  if (onCopyCurl case final onCopyCurl?) ...[
-                    const SizedBox(width: 6),
-                    _RowAction(
-                      icon: Icons.content_copy_rounded,
-                      tooltip: 'Copy cURL',
-                      onTap: onCopyCurl,
-                    ),
-                  ],
-                  if (onReplay case final onReplay?) ...[
-                    const SizedBox(width: 6),
-                    _RowAction(
-                      icon: Icons.replay_rounded,
-                      tooltip: 'Replay request',
-                      onTap: onReplay,
-                    ),
-                  ],
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

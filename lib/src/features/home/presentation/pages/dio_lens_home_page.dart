@@ -19,6 +19,10 @@ import '../../../settings/presentation/pages/settings_sheet.dart';
 import '../../../share/domain/entities/dio_lens_share_content.dart';
 import '../../../stats/presentation/controllers/stats_controller.dart';
 import '../../../stats/presentation/pages/stats_page.dart';
+import '../../../settings/domain/enums/dio_lens_delete_confirmation.dart';
+import '../../../simulation/data/dio_lens_simulation_store.dart';
+import '../../../simulation/presentation/pages/simulation_editor_sheet.dart';
+import '../../../simulation/presentation/pages/simulations_page.dart';
 
 /// The Dio Lens home: Requests and Stats tabs over a bottom bar. Stats is built
 /// on first visit, then kept alive.
@@ -32,6 +36,7 @@ class DioLensHomePage extends StatefulWidget {
     this.canReplayItem,
     this.onExport,
     this.onShare,
+    this.simulations,
   });
 
   /// Creates the controllers of the tabs and pages.
@@ -53,6 +58,16 @@ class DioLensHomePage extends StatefulWidget {
   final Future<DioLensExportFile> Function(DioLensExportFormat format)?
   onExport;
 
+  /// API simulation rules; null hides the Simulations tab (simulation is not
+  /// available in this build).
+  final DioLensSimulationStore? simulations;
+
+  /// The Simulations tab.
+  static const DioLensNavItem simulationsTab = DioLensNavItem(
+    icon: Icons.science_outlined,
+    label: 'Simulations',
+  );
+
   /// The bottom bar destinations.
   static const List<DioLensNavItem> tabs = [
     DioLensNavItem(icon: Icons.bolt_rounded, label: 'Requests'),
@@ -69,6 +84,7 @@ class _DioLensHomePageState extends State<DioLensHomePage> {
   StatsController? _statsController;
 
   int _tab = 0;
+  bool _simulationsBuilt = false;
 
   StatsController get _stats =>
       _statsController ??= widget.dependencies.createStatsController();
@@ -81,6 +97,11 @@ class _DioLensHomePageState extends State<DioLensHomePage> {
   }
 
   void _minimize() => Navigator.of(context).maybePop();
+
+  void _select(int tab) => setState(() {
+    _tab = tab;
+    if (tab == 2) _simulationsBuilt = true;
+  });
 
   /// The full request of a list row; null once it is gone.
   Future<RequestDetailEntity?> _load(RequestListItemEntity item) =>
@@ -180,8 +201,10 @@ class _DioLensHomePageState extends State<DioLensHomePage> {
                 onReplay: widget.onReplay,
                 replayUnavailableReason: widget.replayUnavailableReason,
                 onShare: widget.onShare,
+                simulations: widget.simulations,
               ),
             ),
+            simulationsAvailable: widget.simulations != null,
             // Without onShare there is nothing to share with.
             onRequestShare: widget.onShare == null ? null : _shareItem,
             onRequestCopyCurl: _copyCurlItem,
@@ -193,9 +216,15 @@ class _DioLensHomePageState extends State<DioLensHomePage> {
           ),
           if (_tab == 1 || _statsController != null)
             ListenableBuilder(
-              listenable: _homeController,
+              listenable: Listenable.merge([
+                _homeController,
+                ?widget.simulations?.state,
+              ]),
               builder: (context, _) => StatsPage(
                 controller: _stats,
+                includeSimulated:
+                    widget.simulations?.state.value.includeInStats,
+                onIncludeSimulated: widget.simulations?.setIncludeInStats,
                 showClearAll: _homeController.settings.isDeleteAllowed,
                 onClearAll: () => clearAllRequests(context, _homeController),
                 onOpenSettings: _openSettings,
@@ -205,13 +234,62 @@ class _DioLensHomePageState extends State<DioLensHomePage> {
             )
           else
             const SizedBox.shrink(),
+          if (widget.simulations case final simulations?)
+            if (_tab == 2 || _simulationsBuilt)
+              ListenableBuilder(
+                listenable: _homeController,
+                builder: (context, _) => SimulationsPage(
+                  store: simulations,
+                  onOpenSettings: _openSettings,
+                  onMinimize: _minimize,
+                  confirmsDelete: _homeController.settings.confirmsDelete(
+                    DioLensDeleteConfirmation.single,
+                  ),
+                  confirmsDeleteAll: _homeController.settings.confirmsDelete(
+                    DioLensDeleteConfirmation.all,
+                  ),
+                  seedFor: (id) async {
+                    final request = await widget.dependencies
+                        .watchRequestDetailUseCase(id)
+                        .first;
+                    return request == null
+                        ? null
+                        : SimulationSeed.fromRequest(request);
+                  },
+                  onShowRequests: (id) {
+                    _homeController.showSimulationRule(id);
+                    setState(() => _tab = 0);
+                  },
+                ),
+              )
+            else
+              const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: DioLensBottomNav(
-        items: DioLensHomePage.tabs,
-        selectedIndex: _tab,
-        onSelected: (i) => setState(() => _tab = i),
-      ),
+      bottomNavigationBar: switch (widget.simulations) {
+        final simulations? => ValueListenableBuilder<DioLensSimulationState>(
+          valueListenable: simulations.state,
+          builder: (context, state, _) => DioLensBottomNav(
+            items: [
+              ...DioLensHomePage.tabs,
+              DioLensNavItem(
+                icon: DioLensHomePage.simulationsTab.icon,
+                label: DioLensHomePage.simulationsTab.label,
+                dotColor: state.isSimulating
+                    ? DioLensTheme.of(context).simulation
+                    : null,
+              ),
+            ],
+            selectedIndex: _tab,
+            onSelected: _select,
+          ),
+        ),
+        null => DioLensBottomNav(
+          items: DioLensHomePage.tabs,
+          selectedIndex: _tab,
+          onSelected: _select,
+        ),
+      },
     );
   }
 }

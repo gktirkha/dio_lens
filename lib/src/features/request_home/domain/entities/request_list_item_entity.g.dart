@@ -25,6 +25,11 @@ _RequestListItemEntity _$RequestListItemEntityFromJson(
   responseContentType: json['response_content_type'] as String?,
   hasFileUpload: json['has_file_upload'] as bool? ?? false,
   requestBodyIncomplete: json['request_body_incomplete'] as bool? ?? false,
+  simulation: json['simulation'] == null
+      ? null
+      : RequestSimulationEntity.fromJson(
+          json['simulation'] as Map<String, dynamic>,
+        ),
 );
 
 Map<String, dynamic> _$RequestListItemEntityToJson(
@@ -44,6 +49,7 @@ Map<String, dynamic> _$RequestListItemEntityToJson(
   'response_content_type': instance.responseContentType,
   'has_file_upload': instance.hasFileUpload,
   'request_body_incomplete': instance.requestBodyIncomplete,
+  'simulation': instance.simulation?.toJson(),
 };
 
 const _$RequestStateEnumMap = {

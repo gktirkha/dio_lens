@@ -7,6 +7,19 @@ import '../../../../core/widgets/method_chip.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../domain/entities/request_detail_entity.dart';
+import '../../../simulation/presentation/widgets/simulation_widgets.dart';
+
+/// State of the detail page's Simulate action.
+enum SimulateActionState {
+  /// No rule matches: Simulate makes one.
+  inactive,
+
+  /// A rule matches and applies: it opens that rule.
+  active,
+
+  /// A rule matches but simulation is paused.
+  paused,
+}
 
 /// Top of the detail page: back, method and status, path, host, Delete and the
 /// theme button, quick stats and the Share, cURL and Replay actions.
@@ -20,7 +33,20 @@ class RequestDetailHeader extends StatelessWidget {
     this.onReplay,
     this.onDelete,
     this.onOpenHome,
+    this.onSimulate,
+    this.simulateState = SimulateActionState.inactive,
+    this.onOpenRule,
   });
+
+  /// Makes or opens the simulation rule for this request; null hides
+  /// Simulate.
+  final VoidCallback? onSimulate;
+
+  /// What Simulate shows.
+  final SimulateActionState simulateState;
+
+  /// Opens the rule that simulated this request, from its tag.
+  final VoidCallback? onOpenRule;
 
   /// The request shown.
   final RequestDetailEntity request;
@@ -75,6 +101,13 @@ class RequestDetailHeader extends StatelessWidget {
                             state: request.state,
                             statusCode: request.statusCode,
                           ),
+                          if (request.simulation case final simulation?) ...[
+                            const SizedBox(width: 7),
+                            SimulationTag(
+                              ruleName: simulation.ruleName,
+                              onTap: onOpenRule,
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -171,6 +204,24 @@ class RequestDetailHeader extends StatelessWidget {
                     onPressed: onReplay,
                   ),
                 ),
+                if (onSimulate case final onSimulate?) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ActionButton(
+                      icon: switch (simulateState) {
+                        SimulateActionState.active => Icons.circle,
+                        _ => Icons.science_outlined,
+                      },
+                      label: switch (simulateState) {
+                        SimulateActionState.inactive => 'Simulate',
+                        SimulateActionState.active => 'Simulating',
+                        SimulateActionState.paused => 'Paused',
+                      },
+                      highlighted: simulateState == SimulateActionState.active,
+                      onPressed: onSimulate,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -213,25 +264,35 @@ class _ActionButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.highlighted = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
 
+  /// Tints the button with the simulation color.
+  final bool highlighted;
+
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
     return OutlinedButton.icon(
       onPressed: onPressed,
-      icon: Icon(icon, size: 15),
-      label: Text(label),
+      icon: Icon(icon, size: highlighted ? 8 : 15),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(36),
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        foregroundColor: theme.text,
-        backgroundColor: theme.surface2,
-        side: BorderSide(color: theme.border),
+        foregroundColor: highlighted ? theme.simulation : theme.text,
+        backgroundColor: highlighted
+            ? theme.simulationBackground
+            : theme.surface2,
+        side: BorderSide(
+          color: highlighted
+              ? theme.simulation.withValues(alpha: 0.6)
+              : theme.border,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         textStyle: Theme.of(context).textTheme.labelLarge
             ?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),

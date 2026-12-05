@@ -6,6 +6,7 @@ import '../../../../core/widgets/method_chip.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../request_detail/domain/entities/request_detail_entity.dart';
+import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 
 /// Card announcing that a request finished: method, status, path and host, with
 /// View and dismiss actions.
@@ -81,6 +82,10 @@ class RequestFinishedBanner extends StatelessWidget {
                         statusClass: request.statusClass,
                         statusCode: request.statusCode,
                       ),
+                      if (request.simulation case final simulation?) ...[
+                        const SizedBox(width: 6),
+                        SimulationTag(ruleName: simulation.ruleName),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 3),

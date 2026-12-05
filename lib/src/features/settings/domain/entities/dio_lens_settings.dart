@@ -112,6 +112,15 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensMode.enabled)
     DioLensMode allowDelete,
 
+    /// Code only: the build modes in which API simulation is available: the
+    /// Simulations tab, the Simulate action and every rule. Elsewhere no rule
+    /// applies and requests go to the server as usual. Debug only by default.
+    /// Never stored, and stored settings, the settings sheet and
+    /// `DioLens.updateSettings` can't change it.
+    @JsonKey(includeFromJson: false, includeToJson: false)
+    @Default(DioLensMode.debug)
+    DioLensMode allowSimulation,
+
     /// The kinds of delete that ask first: deleting one request, clearing
     /// all of them, both or neither. Clearing all asks by default.
     @JsonKey(name: 'delete_confirmation')
@@ -190,6 +199,10 @@ abstract class DioLensSettings with _$DioLensSettings {
   /// Whether requests can be deleted from the UI in this build (see
   /// [allowDelete]).
   bool get isDeleteAllowed => allowDelete.isEnabled;
+
+  /// Whether API simulation is available in this build (see
+  /// [allowSimulation]).
+  bool get isSimulationAllowed => allowSimulation.isEnabled;
 
   /// Whether a delete of [kind] asks for confirmation first.
   bool confirmsDelete(DioLensDeleteConfirmation kind) =>

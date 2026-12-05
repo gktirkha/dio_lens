@@ -10,13 +10,21 @@ class StatusFilterBar extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onSelected,
+    this.simulatedSelected = false,
+    this.onSimulatedToggled,
   });
+
+  /// Whether the Simulated chip is on.
+  final bool simulatedSelected;
 
   /// The selected chip.
   final RequestStatusFilter selected;
 
   /// Called when a chip is picked.
   final ValueChanged<RequestStatusFilter> onSelected;
+
+  /// Toggles the Simulated chip; null hides it.
+  final ValueChanged<bool>? onSimulatedToggled;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +42,15 @@ class StatusFilterBar extends StatelessWidget {
               onTap: () => onSelected(filter),
             ),
           ],
+          if (onSimulatedToggled case final toggle?) ...[
+            const SizedBox(width: 6),
+            _FilterChip(
+              label: 'Simulated',
+              icon: Icons.science_outlined,
+              selected: simulatedSelected,
+              onTap: () => toggle(!simulatedSelected),
+            ),
+          ],
         ],
       ),
     );
@@ -45,9 +62,11 @@ class _FilterChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.icon,
   });
 
   final String label;
+  final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -71,13 +90,22 @@ class _FilterChip extends StatelessWidget {
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 13),
             alignment: Alignment.center,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: fg,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon case final icon?) ...[
+                  Icon(icon, size: 14, color: fg),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

@@ -5,6 +5,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/enums/request_state.dart';
 import '../../../../core/enums/request_status_class.dart';
+import '../../../simulation/domain/entities/request_simulation_entity.dart';
 
 part 'request_detail_entity.freezed.dart';
 part 'request_detail_entity.g.dart';
@@ -94,6 +95,9 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
     @JsonKey(name: 'request_body_incomplete')
     @Default(false)
     bool requestBodyIncomplete,
+
+    /// The simulation rule that faked this request; null for real requests.
+    @JsonKey(name: 'simulation') RequestSimulationEntity? simulation,
   }) = _RequestDetailEntity;
 
   /// Reads a request stored by `toJson`.

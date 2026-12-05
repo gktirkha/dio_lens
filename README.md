@@ -34,6 +34,9 @@ sensitive values masked.
   endpoints and top hosts.
 - **Replay** a request through your own Dio, so your interceptors (auth,
   refresh) apply.
+- **API simulation**: fake an HTTP error, a network failure, a malformed body,
+  a mock response or a slow answer for matching requests, without touching
+  the backend. Simulated requests are clearly marked.
 - **Export** every request as HAR 1.2 or JSON, and **share** one as a
   readable text report.
 - **Redaction** of sensitive headers and query parameters on screen, on the
@@ -266,6 +269,77 @@ DioLens.init(
 );
 ```
 
+## API simulation
+
+Make an API fail, slow down or return made-up data, straight from the app:
+open a request and tap **Simulate**, or add a rule in the **Simulations**
+tab. A rule applies to every matching request until it is turned off.
+
+- **Which requests**: this exact request, this endpoint (any query, the
+  default), this path with any method, or the whole host. Under Advanced,
+  edit the method, host and path; `*` matches one path segment, and "Treat
+  IDs as wildcards" turns numbers and UUIDs into `*`.
+- **What happens**:
+  - **Real response**: the server is called, then the status and headers
+    can change and a delay is added.
+  - **HTTP error**: any status code, with an optional JSON, text or HTML
+    body.
+  - **Network failure**: connection, send or receive timeout (waiting for
+    the request's own timeout, or failing at once), no connection, a bad
+    certificate, or a cancel.
+  - **Malformed body**: invalid JSON, a truncated or empty body, or HTML
+    instead of JSON, made up or corrupting the real response.
+  - **Mock response**: any status, headers and a JSON, text or HTML body.
+- **Response headers** can be set, added or removed in every behavior that
+  has a response.
+- **Delay**: fixed, or random within a range.
+- **Apply**: always, the next N requests (then the rule turns off), or a
+  percentage of them, for a flaky network.
+
+The fake happens in Dio's adapter, so a simulated call goes through Dio's
+real pipeline: your interceptors run, the transformer parses the body (a
+malformed body fails as a real one would) and `validateStatus` decides
+success. It needs the Dio passed to the interceptor:
+`DioLensInterceptor(dio: dio)`.
+
+Simulated requests get a stripe and a SIM tag in the list, a Simulated tag
+on the detail page and the banner, and a Simulation box in the Overview tab.
+The Simulations tab shows a dot while any rule is on, and can pause every
+rule at once. Stats leaves simulated requests out unless you include them,
+and console logs start with `[simulated: <rule name>]`.
+
+Simulation is available in debug builds only by default. `allowSimulation`,
+a code-only `DioLensMode` like `allowDelete`, changes that; outside its build
+modes no rule applies and the Simulations tab is hidden. Rules can also be
+added from code, for demos and tests:
+
+```dart
+DioLens.init(
+  navigatorKey: navigatorKey,
+  uiMode: DioLensMode.debugProfile,
+  settings: const DioLensSettings(allowSimulation: DioLensMode.debugProfile),
+  simulations: [
+    DioLensSimulationRule.httpError(
+      id: 'users-down',
+      name: 'Users down',
+      match: DioLensSimulationMatch.endpoint(
+        'GET',
+        'api.example.com',
+        '/v1/users/*',
+      ),
+      statusCode: 503,
+    ),
+  ],
+);
+
+await DioLens.pauseSimulations(true);
+```
+
+Rules passed to `init` are added once, by id, then managed in the
+Simulations tab like any other. Rules persist with the default storage; a
+custom storage keeps them in memory unless it overrides `readSimulations` and
+`writeSimulations`.
+
 ## Export and share
 
 Dio Lens builds export files and share reports in memory and hands them to
@@ -476,6 +550,11 @@ Future<void> main() async {
 | `DioLens.resetSettings()`                    | Goes back to the settings passed to `init`.                                 |
 | `DioLens.export(format)`                     | Builds an export of every request.                                          |
 | `DioLens.clear()`                            | Removes every captured request.                                             |
+| `DioLens.simulations`                        | Simulation rules and the pause switch, as a `ValueListenable`.              |
+| `DioLens.addSimulation(rule)`                | Adds a simulation rule, or replaces the one with its id.                    |
+| `DioLens.setSimulationEnabled(id, enabled)`  | Turns a simulation rule on or off.                                          |
+| `DioLens.removeSimulation(id)`               | Removes a simulation rule.                                                  |
+| `DioLens.pauseSimulations(paused)`           | Pauses or resumes every simulation rule.                                    |
 | `DioLens.isInitialized` | Whether `init` was called. |
 | `DioLens.isUiEnabled`, `DioLens.isConsoleEnabled` | Whether recording and the UI, and console logs, are on in this build. |
 

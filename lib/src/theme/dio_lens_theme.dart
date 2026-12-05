@@ -41,6 +41,8 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
     required this.methodDeleteBackground,
     required this.methodQuery,
     required this.methodQueryBackground,
+    required this.simulation,
+    required this.simulationBackground,
     required this.jsonKey,
     required this.jsonString,
     required this.jsonNumber,
@@ -159,6 +161,12 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
 
   /// QUERY background.
   final Color methodQueryBackground;
+
+  /// Simulation: tags, stripes and the active Simulate action.
+  final Color simulation;
+
+  /// Simulation background.
+  final Color simulationBackground;
 
   /// JSON keys.
   final Color jsonKey;
@@ -524,6 +532,8 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
     Color? methodDeleteBackground,
     Color? methodQuery,
     Color? methodQueryBackground,
+    Color? simulation,
+    Color? simulationBackground,
     Color? jsonKey,
     Color? jsonString,
     Color? jsonNumber,
@@ -574,6 +584,8 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
       methodQuery: methodQuery ?? this.methodQuery,
       methodQueryBackground:
           methodQueryBackground ?? this.methodQueryBackground,
+      simulation: simulation ?? this.simulation,
+      simulationBackground: simulationBackground ?? this.simulationBackground,
       jsonKey: jsonKey ?? this.jsonKey,
       jsonString: jsonString ?? this.jsonString,
       jsonNumber: jsonNumber ?? this.jsonNumber,
@@ -639,6 +651,8 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
         methodQueryBackground,
         other.methodQueryBackground,
       ),
+      simulation: c(simulation, other.simulation),
+      simulationBackground: c(simulationBackground, other.simulationBackground),
       jsonKey: c(jsonKey, other.jsonKey),
       jsonString: c(jsonString, other.jsonString),
       jsonNumber: c(jsonNumber, other.jsonNumber),

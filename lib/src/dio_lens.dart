@@ -6,8 +6,10 @@ import 'core/enums/export_format.dart';
 import 'core/runtime/dio_lens_runtime.dart';
 import 'core/storage/dio_lens_storage.dart';
 import 'core/storage/shared_preferences_dio_lens_storage.dart';
+import 'features/simulation/data/dio_lens_simulation_store.dart';
 import 'features/export/domain/entities/dio_lens_export_file.dart';
 import 'features/settings/domain/entities/dio_lens_settings.dart';
+import 'features/simulation/domain/entities/dio_lens_simulation_rule.dart';
 import 'features/share/domain/entities/dio_lens_share_content.dart';
 
 /// Dio Lens' public entry point: set it up with [init], add
@@ -23,7 +25,9 @@ abstract final class DioLens {
   /// (bubble, banner, pages) is available; [consoleMode] the build modes in
   /// which requests are printed to the console. Both default to debug only.
   /// [onExport] receives exported files and [onShare] shared requests; without
-  /// them the export and Share buttons are disabled or hidden.
+  /// them the export and Share buttons are disabled or hidden. [simulations]
+  /// are API simulation rules to start with: each is added once, by id, then
+  /// managed in the Simulations tab like any other rule.
   static void init({
     required GlobalKey<NavigatorState> navigatorKey,
     DioLensSettings settings = const DioLensSettings(),
@@ -32,6 +36,7 @@ abstract final class DioLens {
     DioLensMode consoleMode = DioLensMode.debug,
     DioLensExportCallback? onExport,
     DioLensShareCallback? onShare,
+    List<DioLensSimulationRule> simulations = const [],
   }) {
     final runtime = DioLensRuntime.current = DioLensRuntime(
       navigatorKey: navigatorKey,
@@ -39,6 +44,7 @@ abstract final class DioLens {
       consoleEnabled: consoleMode.isEnabled,
       onExport: onExport,
       onShare: onShare,
+      simulations: simulations,
       initialSettings: settings,
       storage: storage != null
           ? () => storage
@@ -46,6 +52,7 @@ abstract final class DioLens {
     );
     if (runtime.uiEnabled) {
       runtime.store.ready;
+      if (runtime.isSimulationAllowed) runtime.simulations.ready;
       runtime.bubble.attach();
     }
   }
@@ -85,6 +92,38 @@ abstract final class DioLens {
 
   /// Removes every captured request.
   static Future<void> clear() => _runtime.store.clear();
+
+  /// API simulation rules and their switches; listen to follow changes.
+  static ValueListenable<DioLensSimulationState> get simulations =>
+      _runtime.simulations.state;
+
+  /// Adds [rule], or replaces the rule with the same id.
+  static Future<void> addSimulation(DioLensSimulationRule rule) async {
+    final simulations = _runtime.simulations;
+    await simulations.ready;
+    simulations.save(rule);
+  }
+
+  /// Turns the simulation rule with [id] on or off.
+  static Future<void> setSimulationEnabled(String id, bool enabled) async {
+    final simulations = _runtime.simulations;
+    await simulations.ready;
+    simulations.setEnabled(id, enabled);
+  }
+
+  /// Removes the simulation rule with [id].
+  static Future<void> removeSimulation(String id) async {
+    final simulations = _runtime.simulations;
+    await simulations.ready;
+    simulations.delete(id);
+  }
+
+  /// Pauses or resumes every simulation rule at once.
+  static Future<void> pauseSimulations(bool paused) async {
+    final simulations = _runtime.simulations;
+    await simulations.ready;
+    simulations.setPaused(paused);
+  }
 
   static DioLensRuntime get _runtime =>
       DioLensRuntime.current ??

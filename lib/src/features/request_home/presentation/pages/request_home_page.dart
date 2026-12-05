@@ -47,7 +47,10 @@ class RequestHomePage extends StatefulWidget {
     this.onOpenSettings,
     this.onExport,
     this.onMinimize,
+    this.simulationsAvailable = false,
   });
+
+  /// Whether API simulation is available: shows the Simulated filter.
 
   /// Owned by the caller, which also disposes it.
   final RequestHomeController controller;
@@ -75,6 +78,9 @@ class RequestHomePage extends StatefulWidget {
 
   /// Closes Dio Lens.
   final VoidCallback? onMinimize;
+
+  /// Whether API simulation is available: shows the Simulated filter.
+  final bool simulationsAvailable;
 
   /// Requests newer than this are grouped as "Just now".
   static const Duration recentWindow = Duration(minutes: 5);
@@ -121,6 +127,13 @@ class _RequestHomePageState extends State<RequestHomePage> {
       return;
     }
     await _controller.deleteRequest(item.id);
+  }
+
+  static String _ruleName(List<RequestListItemEntity> requests, String id) {
+    for (final r in requests) {
+      if (r.simulation case final s? when s.ruleId == id) return s.ruleName;
+    }
+    return 'a rule';
   }
 
   @override
@@ -173,7 +186,16 @@ class _RequestHomePageState extends State<RequestHomePage> {
             StatusFilterBar(
               selected: params.status,
               onSelected: _controller.setStatus,
+              simulatedSelected: params.simulatedOnly,
+              onSimulatedToggled: widget.simulationsAvailable
+                  ? _controller.setSimulatedOnly
+                  : null,
             ),
+            if (params.simulationRuleId case final ruleId?)
+              _RuleFilterBar(
+                ruleName: _ruleName(visible, ruleId),
+                onClear: () => _controller.showSimulationRule(null),
+              ),
             Expanded(
               child: _controller.isLoading
                   ? const SizedBox.shrink()
@@ -245,6 +267,65 @@ class _RequestHomePageState extends State<RequestHomePage> {
           },
         ),
       ],
+    );
+  }
+}
+
+class _RuleFilterBar extends StatelessWidget {
+  const _RuleFilterBar({required this.ruleName, required this.onClear});
+
+  final String ruleName;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 5, 6, 5),
+          decoration: BoxDecoration(
+            color: theme.simulationBackground,
+            border: Border.all(color: theme.simulation.withValues(alpha: 0.45)),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.science_outlined, size: 14, color: theme.simulation),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'Simulated by $ruleName',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.simulation,
+                  ),
+                ),
+              ),
+              Tooltip(
+                message: 'Show all requests',
+                child: InkWell(
+                  onTap: onClear,
+                  customBorder: const CircleBorder(),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 15,
+                      color: theme.simulation,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

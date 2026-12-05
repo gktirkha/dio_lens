@@ -8,6 +8,9 @@ import '../features/request_detail/domain/entities/request_detail_entity.dart';
 import '../features/console/data/dio_lens_console_logger.dart';
 import '../features/console/domain/entities/dio_lens_console_settings.dart';
 import 'request_capture.dart';
+import '../features/simulation/data/dio_lens_simulation_adapter.dart';
+import '../features/simulation/data/dio_lens_simulation_store.dart';
+import '../features/simulation/domain/entities/request_simulation_entity.dart';
 
 /// Records every request made through the Dio it is added to, stores it and
 /// shows the request-finished banner. Add it last; pass the Dio so Replay can
@@ -53,6 +56,9 @@ class DioLensInterceptor extends Interceptor {
       final id = runtime.nextRequestId();
       if (_dio case final dio?) {
         runtime.replayer.register(id, dio, options: options, name: _name);
+        if (runtime.isSimulationAllowed) {
+          DioLensSimulationAdapter.install(dio, store: _simulationStore);
+        }
       } else {
         _warnMissingDio();
       }
@@ -126,7 +132,7 @@ class DioLensInterceptor extends Interceptor {
     Future<void> finish() async {
       final request = await capture;
       final store = runtime.store;
-      final finished = response != null
+      final captured = response != null
           ? await RequestCapture.completed(
               request,
               response,
@@ -134,6 +140,13 @@ class DioLensInterceptor extends Interceptor {
               maxBodyBytes: store.settings.value.maxBodyBytes,
             )
           : RequestCapture.failed(request, error!, finishedAt: finishedAt);
+      final finished =
+          switch (options.extra[DioLensSimulationAdapter.extraKey]) {
+            final RequestSimulationEntity simulation => captured.copyWith(
+              simulation: simulation,
+            ),
+            _ => captured,
+          };
       await store.update(finished);
 
       final settings = store.settings.value;
@@ -147,6 +160,12 @@ class DioLensInterceptor extends Interceptor {
     }
 
     finish().catchError(_log);
+  }
+
+  static DioLensSimulationStore? _simulationStore() {
+    final runtime = DioLensRuntime.current;
+    if (runtime == null || !runtime.isSimulationAllowed) return null;
+    return runtime.simulations;
   }
 
   static bool _warnedMissingDio = false;

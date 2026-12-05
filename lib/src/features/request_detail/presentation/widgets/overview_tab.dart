@@ -19,7 +19,11 @@ class OverviewTab extends StatelessWidget {
     super.key,
     required this.request,
     this.settings = const DioLensSettings(),
+    this.leading,
   });
+
+  /// Shown first, e.g. the Simulation box of a simulated request.
+  final Widget? leading;
 
   /// The request shown.
   final RequestDetailEntity request;
@@ -61,6 +65,7 @@ class OverviewTab extends StatelessWidget {
     };
 
     final fields = <Widget>[
+      ?leading,
       OverviewField(
         label: 'Full URL',
         value: _readable(shown.uri),
