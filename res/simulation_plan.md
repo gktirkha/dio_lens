@@ -359,7 +359,7 @@ A versioned JSON document, readable and diff-friendly (2-space indent):
   "format": 1,
   "kind": "dio_lens.simulations",
   "exportedAt": "2026-11-26T10:42:00.000Z",
-  "dioLensVersion": "3.2.0",
+  "dioLensVersion": "4.0.0",
   "rules": [
     {
       "id": "rule-users-down",

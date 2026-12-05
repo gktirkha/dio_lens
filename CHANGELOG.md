@@ -1,5 +1,9 @@
-## 3.2.0
+## 4.0.0
 
+- **Breaking:** `DioLensSimulatedBodyType` gains `urlEncoded`, `multipart`
+  and `file`, so an exhaustive `switch` over it needs the new cases.
+- **Breaking:** a real-response rule with status 204 or 304 now drops the
+  real body (those statuses have none); it used to be kept.
 - **Form and file bodies.** Mock responses can return a URL-encoded or
   multipart form, edited as Postman-style rows (enable, key, Text or File,
   value, description, reorder, duplicate, bulk edit), or a raw file with an
