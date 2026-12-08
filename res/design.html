@@ -835,6 +835,9 @@
     .dl-sheet-head h2 { font-size:15px; font-weight:750; }
     .dl-sheet-body { overflow-y:auto; padding: 14px 16px 24px; }
     .dl-set-section { margin-bottom: 18px; }
+    .dl-set-field-hint { font-size:11.5px; color: var(--dl-text-faint); margin-top:5px; }
+    .dl-set-note { display:flex; gap:8px; align-items:flex-start; font-size:12px; line-height:1.45; color: var(--dl-text-faint); padding:8px 2px 2px; }
+    .dl-set-note .dl-icon { flex:none; width:15px; height:15px; margin-top:1px; }
     .dl-set-section h3 { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color: var(--dl-text-faint); margin-bottom:8px; }
     .dl-set-row { display:flex; align-items:center; gap:10px; padding: 10px 0; border-bottom: 1px solid var(--dl-border); }
     .dl-set-row:last-child { border-bottom:none; }
@@ -1708,6 +1711,17 @@
         gql:{ source:'dio_graphql', type:'query', name:'GetUser', retries:0 },
         timing:{ dns:2, connect:9, tls:11, send:2, wait:86, receive:8 } },
 
+      { id:'g8', method:'POST', host:'api.example.com', path:'/graphql', query:null, status:200, statusClass:'2xx',
+        duration:41, reqSize:164, resSize:1180, group:'now', timeLabel:'Just now', protocol:'HTTP/1.1', startTime:'14:32:18.904',
+        reqContentType:'application/json', resContentType:'text/html',
+        reqHeaders:{ 'Content-Type':'application/json', 'Accept':'application/graphql-response+json, application/json', 'Authorization':'Bearer eyJhbGciOiJIUzI1NiJ9.REDACTED.sig' },
+        resHeaders:{ 'Content-Type':'text/html; charset=utf-8', 'Server':'captive-portal', 'Cache-Control':'no-store' },
+        reqQuery:{},
+        reqBody:{ query:'query GetCart {\n  cart {\n    id\n    items { sku quantity }\n    total\n  }\n}', operationName:'GetCart', variables:{} },
+        resBody:'<!doctype html>\n<html><head><title>Sign in to Wi-Fi</title></head>\n<body><h1>Welcome to Airport Free Wi-Fi</h1>\n<p>Accept the terms to continue.</p></body></html>',
+        gql:{ source:'dio_graphql', type:'query', name:'GetCart', retries:0 },
+        timing:{ dns:1, connect:4, tls:0, send:1, wait:31, receive:4 } },
+
       { id:'g2', method:'POST', host:'api.example.com', path:'/graphql', query:null, status:200, statusClass:'2xx',
         duration:164, reqSize:248, resSize:302, group:'now', timeLabel:'Just now', protocol:'HTTP/2', startTime:'14:32:14.072',
         reqContentType:'application/json', resContentType:'application/json',
@@ -1958,7 +1972,7 @@
       bodyMode: {},                // key -> 'pretty' | 'raw'
       openJsonPaths: {},           // treeKey -> Set of expanded node paths
       settings: {
-        maxStored: 500, retention: '24h', notification: true, notificationPosition: 'top', notificationDuration: 4, bubble: true, bubblePosition: 'br', maxBodySize: 256, maxBodyUnit: 'unlimited', redactionTargets: ['ui', 'clipboard', 'console', 'external'], redactHeadersList: ['authorization', 'cookie', 'x-api-key'], redactQueryList: ['token', 'apikey', 'password'], gqlErrorsFail: true, theme: 'dark'
+        maxStored: 500, retention: '24h', notification: true, notificationPosition: 'top', notificationDuration: 4, bubble: true, bubblePosition: 'br', maxBodySize: 256, maxBodyUnit: 'unlimited', redactionTargets: ['ui', 'clipboard', 'console', 'external'], redactHeadersList: ['authorization', 'cookie', 'x-api-key'], redactQueryList: ['token', 'apikey', 'password'], redactVarsList: ['password', 'token', 'secret', 'cardnumber'], gqlErrorsFail: true, theme: 'dark'
       },
       maxStoredDraft: '500',
       lastListFocusId: null,
@@ -2050,7 +2064,8 @@
     function gqlResult(r) {
       if (!r.gql || r.statusClass === 'pending' || r.statusClass === 'error') return null;
       var k = gqlKeys(r), b = gqlJson(r.resBody);
-      if (!b) return null;
+      /* Not a JSON object (HTML page, empty body): dio_graphql throws "Response is not a GraphQL JSON object" */
+      if (!b || Array.isArray(b)) return { data: null, hasDataKey: false, errors: [], extensions: null, status: 'invalid' };
       var errs = Array.isArray(b[k.errors]) ? b[k.errors] : [];
       var hasData = b[k.data] != null;
       return { data: b[k.data], hasDataKey: k.data in b, errors: errs, extensions: b[k.extensions],
@@ -2058,11 +2073,43 @@
     }
     function gqlErrCode(r, e) {
       var c = gqlKeys(r).errorCode;
-      return (e && e.extensions && e.extensions[c]) || (e && e[c]) || null;
+      /* As dio_graphql's GraphQLError.code: extensions[errorCode], the error's own key, then extensions.code */
+      return (e && e.extensions && e.extensions[c]) || (e && e[c]) || (e && e.extensions && e.extensions.code) || null;
     }
     function gqlStatus(r) { var res = gqlResult(r); return res ? res.status : null; }
+    /* Variable redaction: keys in settings.redactVarsList are masked at any depth, in the JSON body,
+       a JSON string body, multipart operations and the GET variables parameter */
+    function gqlRedactVars(v) {
+      var list = state.settings.redactVarsList || [];
+      if (Array.isArray(v)) return v.map(gqlRedactVars);
+      if (!v || typeof v !== 'object') return v;
+      var o = {};
+      Object.keys(v).forEach(function (k) { o[k] = v[k] != null && isRedactedKey(list, k) ? '[REDACTED]' : gqlRedactVars(v[k]); });
+      return o;
+    }
+    function gqlMasked(req, target) {
+      if (!req || !req.gql || !redactsIn(target || 'ui') || !(state.settings.redactVarsList || []).length) return req;
+      var k = gqlKeys(req), out = Object.assign({}, req);
+      function inPayload(p) { if (!p || typeof p !== 'object' || !(k.variables in p)) return p; var c = Object.assign({}, p); c[k.variables] = gqlRedactVars(p[k.variables]); return c; }
+      function inJsonString(str, fn) { try { var o = JSON.parse(str); return JSON.stringify(fn(o)); } catch (e) { return str; } }
+      var b = req.reqBody;
+      if (typeof b === 'string') out.reqBody = inJsonString(b, inPayload);
+      else if (b && typeof b === 'object' && typeof b[k.operations] === 'string' && b[k.map] != null) {
+        out.reqBody = Object.assign({}, b); out.reqBody[k.operations] = inJsonString(b[k.operations], inPayload);
+      } else if (b && typeof b === 'object') out.reqBody = inPayload(b);
+      if (req.reqQuery && typeof req.reqQuery[k.variables] === 'string') {
+        out.reqQuery = Object.assign({}, req.reqQuery); out.reqQuery[k.variables] = inJsonString(req.reqQuery[k.variables], gqlRedactVars);
+      }
+      if (req.query) {
+        out.query = req.query.split('&').map(function (p) {
+          var i = p.indexOf('='); if (i < 0 || decodeURIComponent(p.slice(0, i)) !== k.variables) return p;
+          return p.slice(0, i) + '=' + encodeURIComponent(inJsonString(decodeURIComponent(p.slice(i + 1).replace(/\+/g, ' ')), gqlRedactVars));
+        }).join('&');
+      }
+      return out;
+    }
     /* A GraphQL answer with errors counts as a failure (setting, on by default) */
-    function gqlFailed(r) { var s = gqlStatus(r); return state.settings.gqlErrorsFail && (s === 'error' || s === 'partial'); }
+    function gqlFailed(r) { var s = gqlStatus(r); return s === 'invalid' || (state.settings.gqlErrorsFail && (s === 'error' || s === 'partial')); }
     function gqlOpText(r) { return r.gql.type + ' ' + (r.gql.name || 'anonymous'); }
     function gqlOpHtml(r) {
       return '<span class="dl-gql-op"><span class="dl-gql-type">' + esc(r.gql.type) + '</span>' +
@@ -2072,6 +2119,7 @@
     function gqlTag(r, long) {
       if (!r.gql) return '';
       var res = gqlResult(r), n = res ? res.errors.length : 0, times = n > 1 ? ' ×' + n : '';
+      if (res && res.status === 'invalid') return '<span class="dl-gql-tag is-err" title="The body is not a GraphQL JSON object">' + icon('alert') + (long ? 'Not GraphQL' : 'NOT GQL') + '</span>';
       if (res && res.status === 'error') return '<span class="dl-gql-tag is-err" title="GraphQL errors, no data">' + icon('alert') + (long ? 'GraphQL error' : 'GQL ERROR') + times + '</span>';
       if (res && res.status === 'partial') return '<span class="dl-gql-tag is-partial" title="Data with GraphQL errors">' + icon('alert') + (long ? 'Partial' : 'PARTIAL') + times + '</span>';
       return '<span class="dl-gql-tag" title="GraphQL ' + esc(r.gql.type) + '">' + (long ? 'GraphQL' : 'GQL') + '</span>';
@@ -2079,7 +2127,7 @@
     function gqlStatusText(res) {
       if (!res) return '—';
       var n = res.errors.length, errs = n + ' error' + (n === 1 ? '' : 's');
-      return { success: 'Success: data, no errors', partial: 'Partial: data with ' + errs, error: 'Error: ' + errs + ', no data', none: 'No data or errors in the body' }[res.status];
+      return { success: 'Success: data, no errors', partial: 'Partial: data with ' + errs, error: 'Error: ' + errs + ', no data', none: 'No data or errors in the body', invalid: 'Not a GraphQL response: the body is not a JSON object, so dio_graphql throws' }[res.status];
     }
     /* Re-indents one-line documents (GET ?query=, hand-written strings); keeps multi-line ones as sent */
     function gqlFormat(doc) {
@@ -2134,7 +2182,7 @@
         if (!r.simulation) return false;
       } else if (state.filter === 'gqlerr') {
         var gs = gqlStatus(r);
-        if (gs !== 'error' && gs !== 'partial') return false;
+        if (gs !== 'error' && gs !== 'partial' && gs !== 'invalid') return false;
       } else if (state.filter !== 'all' && r.statusClass !== state.filter) {
         return false;
       }
@@ -2302,7 +2350,7 @@
       if (!requests.some(function (r) { return r.id === req.id; })) return;
       if (state.notifTimer) clearTimeout(state.notifTimer);
       var gs = gqlStatus(req);
-      var bad = req.statusClass === '5xx' || req.statusClass === 'error' || (state.settings.gqlErrorsFail && gs === 'error');
+      var bad = req.statusClass === '5xx' || req.statusClass === 'error' || gs === 'invalid' || (state.settings.gqlErrorsFail && gs === 'error');
       var warn = !bad && (req.statusClass === '4xx' || (state.settings.gqlErrorsFail && gs === 'partial'));
       var iconCls = bad ? 'cbad' : warn ? 'cwarn' : '';
       notifRoot.className = 'pos-' + (state.settings.notificationPosition || 'top');
@@ -2347,6 +2395,7 @@
     }
     function buildCurl(r, target) {
       target = target || 'clipboard';
+      r = gqlMasked(r, target);
       var q = maskQuery(r.query, target);
       var parts = ['curl -X ' + r.method, "'https://" + r.host + r.path + (q ? '?' + q : '') + "'"];
       Object.keys(r.reqHeaders || {}).forEach(function (k) {
@@ -2839,16 +2888,18 @@
       if (gres && gres.errors.length) {
         statusText += ' · ' + gres.errors.length + ' GraphQL error' + (gres.errors.length === 1 ? '' : 's');
         if (state.settings.gqlErrorsFail) statusCls = gres.status === 'partial' && req.statusClass === '2xx' ? 'status-warn' : 'status-bad';
+      } else if (gres && gres.status === 'invalid') {
+        statusText += ' · not a GraphQL response'; statusCls = 'status-bad';
       }
       /* Shown masked for the UI target, copied masked for the clipboard target */
       var curlShown = buildCurl(req, 'ui');
       var curlCmd = buildCurl(req, 'clipboard');
       function urlFor(target) {
-        var q = maskQuery(req.query, target);
+        var q = maskQuery(gqlMasked(req, target).query, target);
         return 'https://' + req.host + req.path + (q ? '?' + q : '');
       }
       function queryValue(k, target) {
-        return redactsIn(target) && isRedactedKey(state.settings.redactQueryList, k) ? '[REDACTED]' : qobj[k];
+        return redactsIn(target) && isRedactedKey(state.settings.redactQueryList, k) ? '[REDACTED]' : (gqlMasked(req, target).reqQuery || qobj)[k];
       }
       var qobj = req.reqQuery || {};
       var qkeys = Object.keys(qobj);
@@ -2898,16 +2949,23 @@
       var rv = simRequestView(original), req = rv.req;
       return '<div class="dl-tabstack">' + rv.toggle +
         headerRows(req.reqHeaders, state.settings.redactHeadersList, 'Headers', false) +
-        (req.gql ? gqlRequestBlocks(req) : '') +
-        (Object.keys(req.reqQuery || {}).length ? headerRows(req.reqQuery, state.settings.redactQueryList, 'Query params', true) : '') +
+        (req.gql ? gqlRequestBlocks(gqlMasked(req, 'ui')) : '') +
+        (Object.keys(req.reqQuery || {}).length ? headerRows(gqlMasked(req, 'ui').reqQuery, state.settings.redactQueryList, 'Query params', true) : '') +
         /* GraphQL: the wire body stays one tap away */
         (req.gql
-          ? section('gql-raw-req:' + req.id, 'Raw body', req.reqBody == null ? 'none' : shortCT(req.reqContentType), '<div class="dl-body-wrap">' + bodyBlock(req, 'request') + '</div>')
+          ? section('gql-raw-req:' + req.id, 'Raw body', req.reqBody == null ? 'none' : shortCT(req.reqContentType), '<div class="dl-body-wrap">' + bodyBlock(gqlMasked(req, 'ui'), 'request') + '</div>')
           : '<div class="dl-ov-item"><div class="dl-ov-label">Body</div><div class="dl-body-wrap">' + bodyBlock(req, 'request') + '</div></div>') +
       '</div>';
     }
     function tabResponse(req) {
-      if (req.gql && gqlResult(req)) {
+      var gr = req.gql && gqlResult(req);
+      if (gr && gr.status === 'invalid') {
+        return '<div class="dl-tabstack">' + gqlResponseBlocks(req) +
+          headerRows(req.resHeaders, state.settings.redactHeadersList, 'Headers', false) +
+          '<div class="dl-ov-item"><div class="dl-ov-label">Body</div><div class="dl-body-wrap">' + bodyBlock(req, 'response') + '</div></div>' +
+        '</div>';
+      }
+      if (gr) {
         return '<div class="dl-tabstack">' + gqlResponseBlocks(req) +
           headerRows(req.resHeaders, state.settings.redactHeadersList, 'Headers', false) +
           section('gql-raw-res:' + req.id, 'Raw body', shortCT(req.resContentType), '<div class="dl-body-wrap">' + bodyBlock(req, 'response') + '</div>') +
@@ -3186,6 +3244,7 @@
         '</div>' +
         '<div class="dl-set-section"><h3>GraphQL</h3>' +
           '<div class="dl-set-row"><div class="set-label"><div class="set-title">GraphQL errors are failures</div><div class="set-desc">A 2xx answer with an errors list counts as failed in badges, Overview and stats</div></div>' + switchEl('gqlErrorsFail', s.gqlErrorsFail) + '</div>' +
+          '<p class="dl-set-note">' + icon('info') + '<span>Subscriptions run over a WebSocket, not Dio, so they don\'t appear here. Queries and mutations sent over GET, POST or QUERY do.</span></p>' +
         '</div>' +
         '<div class="dl-set-section"><h3>Entry point</h3>' +
           '<div class="dl-set-row"><div class="set-label"><div class="set-title">Show notification</div><div class="set-desc">Persistent notification while capturing in the background</div></div>' + switchEl('notification', s.notification) + '</div>' +
@@ -3218,7 +3277,8 @@
               }).join('') +
             '</div></div>' +
           ((s.redactionTargets || []).length ? '<div class="dl-set-field"><div class="dl-set-field-label">Header keys to redact</div><input class="dl-set-input" type="text" data-action="set-redact-list" data-type="headers" value="' + esc((s.redactHeadersList||[]).join(', ')) + '" placeholder="authorization, cookie, x-api-key"></div>' +
-            '<div class="dl-set-field"><div class="dl-set-field-label">Query keys to redact</div><input class="dl-set-input" type="text" data-action="set-redact-list" data-type="query" value="' + esc((s.redactQueryList||[]).join(', ')) + '" placeholder="token, apikey, password"></div>' : '') +
+            '<div class="dl-set-field"><div class="dl-set-field-label">Query keys to redact</div><input class="dl-set-input" type="text" data-action="set-redact-list" data-type="query" value="' + esc((s.redactQueryList||[]).join(', ')) + '" placeholder="token, apikey, password"></div>' +
+            '<div class="dl-set-field"><div class="dl-set-field-label">GraphQL variable keys to redact</div><input class="dl-set-input" type="text" data-action="set-redact-list" data-type="vars" value="' + esc((s.redactVarsList||[]).join(', ')) + '" placeholder="password, token, secret"><div class="dl-set-field-hint">At any depth, in the body and in a GET request\'s variables parameter</div></div>' : '') +
         '</div>' +
         '<div class="dl-set-section"><h3>Export</h3><div class="dl-export-row">' +
           '<button type="button" class="dl-act-btn" data-action="export" data-format="HAR">' + icon('download') + ' HAR</button>' +
@@ -6052,14 +6112,6 @@
           if (size > 0) state.settings.maxBodySize = size;
           return;
         }
-        if (e.target.matches('[data-action="set-redact-list"]')) {
-          var t = e.target.dataset.type;
-          var list = e.target.value.split(',').map(function(s){return s.trim().toLowerCase();}).filter(function(s){return s;});
-          if (t === 'headers') state.settings.redactHeadersList = list;
-          else if (t === 'query') state.settings.redactQueryList = list;
-          render();
-          return;
-        }
         if (e.target.matches('[data-role="search-input"]')) {
           state.search = e.target.value;
           var scroller = app.querySelector('#dl-scroll');
@@ -6094,6 +6146,15 @@
 
     document.addEventListener('input', function (e) {
       if (e.target.id === 'dl-max-stored-input') updateMaxStoredDraft(e.target.value);
+      /* The settings sheet sits outside #dl-app, so its redaction lists are handled here */
+      if (e.target.matches('[data-action="set-redact-list"]')) {
+        var t = e.target.dataset.type;
+        var list = e.target.value.split(',').map(function (v) { return v.trim().toLowerCase(); }).filter(function (v) { return v; });
+        if (t === 'headers') state.settings.redactHeadersList = list;
+        else if (t === 'query') state.settings.redactQueryList = list;
+        else if (t === 'vars') state.settings.redactVarsList = list;
+        render();
+      }
     });
     document.addEventListener('keydown', function (e) {
       if (e.target.id === 'dl-max-stored-input' && e.key === 'Enter') { e.preventDefault(); commitMaxStoredFromDraft(); }
