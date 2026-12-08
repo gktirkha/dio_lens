@@ -5,6 +5,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/enums/request_state.dart';
 import '../../../../core/enums/request_status_class.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
+import '../../../graphql/domain/entities/graphql_result.dart';
 import '../../../simulation/domain/entities/request_simulation_entity.dart';
 
 part 'request_detail_entity.freezed.dart';
@@ -98,6 +100,9 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
 
     /// The simulation rule that faked this request; null for real requests.
     @JsonKey(name: 'simulation') RequestSimulationEntity? simulation,
+
+    /// What Dio Lens knows about a GraphQL request; null for other requests.
+    @JsonKey(name: 'graphql') GraphQLInfoEntity? graphql,
   }) = _RequestDetailEntity;
 
   /// Reads a request stored by `toJson`.
@@ -126,6 +131,15 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
   /// Category used for badges, filters and stats.
   RequestStatusClass get statusClass =>
       RequestStatusClass.resolve(state, statusCode);
+
+  /// The GraphQL response, read with the endpoint's key names; null for other
+  /// requests, before a response arrives, and when the body was cut at the
+  /// size limit.
+  GraphQLResult? get graphqlResult {
+    final info = graphql;
+    if (info == null || state != RequestState.completed) return null;
+    return GraphQLResult.read(responseBody, keys: info.keys);
+  }
 
   /// Equivalent `curl` command, one option per line.
   String get curl {

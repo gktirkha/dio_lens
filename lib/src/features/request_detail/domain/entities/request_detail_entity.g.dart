@@ -49,6 +49,9 @@ _RequestDetailEntity _$RequestDetailEntityFromJson(Map<String, dynamic> json) =>
           : RequestSimulationEntity.fromJson(
               json['simulation'] as Map<String, dynamic>,
             ),
+      graphql: json['graphql'] == null
+          ? null
+          : GraphQLInfoEntity.fromJson(json['graphql'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$RequestDetailEntityToJson(
@@ -78,6 +81,7 @@ Map<String, dynamic> _$RequestDetailEntityToJson(
   'has_file_upload': instance.hasFileUpload,
   'request_body_incomplete': instance.requestBodyIncomplete,
   'simulation': instance.simulation?.toJson(),
+  'graphql': instance.graphql?.toJson(),
 };
 
 const _$RequestStateEnumMap = {

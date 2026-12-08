@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/enums/request_state.dart';
 import '../../../../core/enums/request_status_class.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
 import '../../../simulation/domain/entities/request_simulation_entity.dart';
 
 part 'request_list_item_entity.freezed.dart';
@@ -63,6 +64,13 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
 
     /// The simulation rule that faked this request; null for real requests.
     @JsonKey(name: 'simulation') RequestSimulationEntity? simulation,
+
+    /// What Dio Lens knows about a GraphQL request; null for other requests.
+    @JsonKey(name: 'graphql') GraphQLInfoEntity? graphql,
+
+    /// The GraphQL outcome of the response; null for other requests, while
+    /// pending, after a failure without a response, or when unknown.
+    @JsonKey(name: 'graphql_status') GraphQLStatus? graphqlStatus,
   }) = _RequestListItemEntity;
 
   /// Reads a row stored by `toJson`.

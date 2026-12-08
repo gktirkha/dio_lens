@@ -2048,8 +2048,8 @@
         p = gqlJson(body[k.operations]) || {}; via = 'multipart';
         var map = gqlJson(body[k.map]) || {};
         Object.keys(map).forEach(function (part) {
-          var f = String(body[k.filePrefix + part + k.fileSuffix] || ''), m = /^(.*) \((\d+) bytes\)$/.exec(f);
-          uploads.push({ part: k.filePrefix + part + k.fileSuffix, paths: map[part], name: m ? m[1] : (f || 'file'), size: m ? +m[2] : null });
+          var f = String(body[part] || ''), m = /^(.*) \((\d+) bytes\)$/.exec(f); /* map keys already carry filePrefix/fileSuffix */
+          uploads.push({ part: part, paths: map[part], name: m ? m[1] : (f || 'file'), size: m ? +m[2] : null });
         });
       } else if (body && body[k.query] != null) {
         p = body; via = typeof r.reqBody === 'string' ? 'text' : 'json';

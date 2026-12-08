@@ -32,7 +32,10 @@ mixin _$RequestListItemEntity {
 @JsonKey(name: 'response_content_type') String? get responseContentType;/// Whether the request uploaded files, whose contents are not captured.
 @JsonKey(name: 'has_file_upload') bool get hasFileUpload;/// Whether the captured request body differs from what was sent.
 @JsonKey(name: 'request_body_incomplete') bool get requestBodyIncomplete;/// The simulation rule that faked this request; null for real requests.
-@JsonKey(name: 'simulation') RequestSimulationEntity? get simulation;
+@JsonKey(name: 'simulation') RequestSimulationEntity? get simulation;/// What Dio Lens knows about a GraphQL request; null for other requests.
+@JsonKey(name: 'graphql') GraphQLInfoEntity? get graphql;/// The GraphQL outcome of the response; null for other requests, while
+/// pending, after a failure without a response, or when unknown.
+@JsonKey(name: 'graphql_status') GraphQLStatus? get graphqlStatus;
 /// Create a copy of RequestListItemEntity
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -46,20 +49,20 @@ $RequestListItemEntityCopyWith<RequestListItemEntity> get copyWith => _$RequestL
 @override
 bool operator ==(Object other) {
   final _this = this as RequestListItemEntity;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RequestListItemEntity&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.method, _this.method) || other.method == _this.method)&&(identical(other.uri, _this.uri) || other.uri == _this.uri)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.statusCode, _this.statusCode) || other.statusCode == _this.statusCode)&&(identical(other.validStatus, _this.validStatus) || other.validStatus == _this.validStatus)&&(identical(other.duration, _this.duration) || other.duration == _this.duration)&&(identical(other.responseSize, _this.responseSize) || other.responseSize == _this.responseSize)&&(identical(other.errorType, _this.errorType) || other.errorType == _this.errorType)&&(identical(other.requestContentType, _this.requestContentType) || other.requestContentType == _this.requestContentType)&&(identical(other.responseContentType, _this.responseContentType) || other.responseContentType == _this.responseContentType)&&(identical(other.hasFileUpload, _this.hasFileUpload) || other.hasFileUpload == _this.hasFileUpload)&&(identical(other.requestBodyIncomplete, _this.requestBodyIncomplete) || other.requestBodyIncomplete == _this.requestBodyIncomplete)&&(identical(other.simulation, _this.simulation) || other.simulation == _this.simulation));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RequestListItemEntity&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.method, _this.method) || other.method == _this.method)&&(identical(other.uri, _this.uri) || other.uri == _this.uri)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.state, _this.state) || other.state == _this.state)&&(identical(other.statusCode, _this.statusCode) || other.statusCode == _this.statusCode)&&(identical(other.validStatus, _this.validStatus) || other.validStatus == _this.validStatus)&&(identical(other.duration, _this.duration) || other.duration == _this.duration)&&(identical(other.responseSize, _this.responseSize) || other.responseSize == _this.responseSize)&&(identical(other.errorType, _this.errorType) || other.errorType == _this.errorType)&&(identical(other.requestContentType, _this.requestContentType) || other.requestContentType == _this.requestContentType)&&(identical(other.responseContentType, _this.responseContentType) || other.responseContentType == _this.responseContentType)&&(identical(other.hasFileUpload, _this.hasFileUpload) || other.hasFileUpload == _this.hasFileUpload)&&(identical(other.requestBodyIncomplete, _this.requestBodyIncomplete) || other.requestBodyIncomplete == _this.requestBodyIncomplete)&&(identical(other.simulation, _this.simulation) || other.simulation == _this.simulation)&&(identical(other.graphql, _this.graphql) || other.graphql == _this.graphql)&&(identical(other.graphqlStatus, _this.graphqlStatus) || other.graphqlStatus == _this.graphqlStatus));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as RequestListItemEntity;
-  return Object.hash(runtimeType,_this.id,_this.method,_this.uri,_this.startedAt,_this.state,_this.statusCode,_this.validStatus,_this.duration,_this.responseSize,_this.errorType,_this.requestContentType,_this.responseContentType,_this.hasFileUpload,_this.requestBodyIncomplete,_this.simulation);
+  return Object.hash(runtimeType,_this.id,_this.method,_this.uri,_this.startedAt,_this.state,_this.statusCode,_this.validStatus,_this.duration,_this.responseSize,_this.errorType,_this.requestContentType,_this.responseContentType,_this.hasFileUpload,_this.requestBodyIncomplete,_this.simulation,_this.graphql,_this.graphqlStatus);
 }
 
 @override
 String toString() {
   final _this = this as RequestListItemEntity;
-  return 'RequestListItemEntity(id: ${_this.id}, method: ${_this.method}, uri: ${_this.uri}, startedAt: ${_this.startedAt}, state: ${_this.state}, statusCode: ${_this.statusCode}, validStatus: ${_this.validStatus}, duration: ${_this.duration}, responseSize: ${_this.responseSize}, errorType: ${_this.errorType}, requestContentType: ${_this.requestContentType}, responseContentType: ${_this.responseContentType}, hasFileUpload: ${_this.hasFileUpload}, requestBodyIncomplete: ${_this.requestBodyIncomplete}, simulation: ${_this.simulation})';
+  return 'RequestListItemEntity(id: ${_this.id}, method: ${_this.method}, uri: ${_this.uri}, startedAt: ${_this.startedAt}, state: ${_this.state}, statusCode: ${_this.statusCode}, validStatus: ${_this.validStatus}, duration: ${_this.duration}, responseSize: ${_this.responseSize}, errorType: ${_this.errorType}, requestContentType: ${_this.requestContentType}, responseContentType: ${_this.responseContentType}, hasFileUpload: ${_this.hasFileUpload}, requestBodyIncomplete: ${_this.requestBodyIncomplete}, simulation: ${_this.simulation}, graphql: ${_this.graphql}, graphqlStatus: ${_this.graphqlStatus})';
 }
 
 
@@ -70,7 +73,7 @@ abstract mixin class $RequestListItemEntityCopyWith<$Res>  {
   factory $RequestListItemEntityCopyWith(RequestListItemEntity value, $Res Function(RequestListItemEntity) _then) = _$RequestListItemEntityCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'id') String id,@JsonKey(name: 'method') String method,@JsonKey(name: 'uri') Uri uri,@JsonKey(name: 'started_at') DateTime startedAt,@JsonKey(name: 'state') RequestState state,@JsonKey(name: 'status_code') int? statusCode,@JsonKey(name: 'valid_status') bool? validStatus,@JsonKey(name: 'duration') Duration? duration,@JsonKey(name: 'response_size') int? responseSize,@JsonKey(name: 'error_type') DioExceptionType? errorType,@JsonKey(name: 'request_content_type') String? requestContentType,@JsonKey(name: 'response_content_type') String? responseContentType,@JsonKey(name: 'has_file_upload') bool hasFileUpload,@JsonKey(name: 'request_body_incomplete') bool requestBodyIncomplete,@JsonKey(name: 'simulation') RequestSimulationEntity? simulation
+@JsonKey(name: 'id') String id,@JsonKey(name: 'method') String method,@JsonKey(name: 'uri') Uri uri,@JsonKey(name: 'started_at') DateTime startedAt,@JsonKey(name: 'state') RequestState state,@JsonKey(name: 'status_code') int? statusCode,@JsonKey(name: 'valid_status') bool? validStatus,@JsonKey(name: 'duration') Duration? duration,@JsonKey(name: 'response_size') int? responseSize,@JsonKey(name: 'error_type') DioExceptionType? errorType,@JsonKey(name: 'request_content_type') String? requestContentType,@JsonKey(name: 'response_content_type') String? responseContentType,@JsonKey(name: 'has_file_upload') bool hasFileUpload,@JsonKey(name: 'request_body_incomplete') bool requestBodyIncomplete,@JsonKey(name: 'simulation') RequestSimulationEntity? simulation,@JsonKey(name: 'graphql') GraphQLInfoEntity? graphql,@JsonKey(name: 'graphql_status') GraphQLStatus? graphqlStatus
 });
 
 
@@ -87,7 +90,7 @@ class _$RequestListItemEntityCopyWithImpl<$Res>
 
 /// Create a copy of RequestListItemEntity
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? method = null,Object? uri = null,Object? startedAt = null,Object? state = null,Object? statusCode = freezed,Object? validStatus = freezed,Object? duration = freezed,Object? responseSize = freezed,Object? errorType = freezed,Object? requestContentType = freezed,Object? responseContentType = freezed,Object? hasFileUpload = null,Object? requestBodyIncomplete = null,Object? simulation = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? method = null,Object? uri = null,Object? startedAt = null,Object? state = null,Object? statusCode = freezed,Object? validStatus = freezed,Object? duration = freezed,Object? responseSize = freezed,Object? errorType = freezed,Object? requestContentType = freezed,Object? responseContentType = freezed,Object? hasFileUpload = null,Object? requestBodyIncomplete = null,Object? simulation = freezed,Object? graphql = freezed,Object? graphqlStatus = freezed,}) {
   return _then(RequestListItemEntity(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
@@ -104,7 +107,9 @@ as String?,responseContentType: freezed == responseContentType ? _self.responseC
 as String?,hasFileUpload: null == hasFileUpload ? _self.hasFileUpload : hasFileUpload // ignore: cast_nullable_to_non_nullable
 as bool,requestBodyIncomplete: null == requestBodyIncomplete ? _self.requestBodyIncomplete : requestBodyIncomplete // ignore: cast_nullable_to_non_nullable
 as bool,simulation: freezed == simulation ? _self.simulation : simulation // ignore: cast_nullable_to_non_nullable
-as RequestSimulationEntity?,
+as RequestSimulationEntity?,graphql: freezed == graphql ? _self.graphql : graphql // ignore: cast_nullable_to_non_nullable
+as GraphQLInfoEntity?,graphqlStatus: freezed == graphqlStatus ? _self.graphqlStatus : graphqlStatus // ignore: cast_nullable_to_non_nullable
+as GraphQLStatus?,
   ));
 }
 
@@ -189,10 +194,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'id')  String id, @JsonKey(name: 'method')  String method, @JsonKey(name: 'uri')  Uri uri, @JsonKey(name: 'started_at')  DateTime startedAt, @JsonKey(name: 'state')  RequestState state, @JsonKey(name: 'status_code')  int? statusCode, @JsonKey(name: 'valid_status')  bool? validStatus, @JsonKey(name: 'duration')  Duration? duration, @JsonKey(name: 'response_size')  int? responseSize, @JsonKey(name: 'error_type')  DioExceptionType? errorType, @JsonKey(name: 'request_content_type')  String? requestContentType, @JsonKey(name: 'response_content_type')  String? responseContentType, @JsonKey(name: 'has_file_upload')  bool hasFileUpload, @JsonKey(name: 'request_body_incomplete')  bool requestBodyIncomplete, @JsonKey(name: 'simulation')  RequestSimulationEntity? simulation)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'id')  String id, @JsonKey(name: 'method')  String method, @JsonKey(name: 'uri')  Uri uri, @JsonKey(name: 'started_at')  DateTime startedAt, @JsonKey(name: 'state')  RequestState state, @JsonKey(name: 'status_code')  int? statusCode, @JsonKey(name: 'valid_status')  bool? validStatus, @JsonKey(name: 'duration')  Duration? duration, @JsonKey(name: 'response_size')  int? responseSize, @JsonKey(name: 'error_type')  DioExceptionType? errorType, @JsonKey(name: 'request_content_type')  String? requestContentType, @JsonKey(name: 'response_content_type')  String? responseContentType, @JsonKey(name: 'has_file_upload')  bool hasFileUpload, @JsonKey(name: 'request_body_incomplete')  bool requestBodyIncomplete, @JsonKey(name: 'simulation')  RequestSimulationEntity? simulation, @JsonKey(name: 'graphql')  GraphQLInfoEntity? graphql, @JsonKey(name: 'graphql_status')  GraphQLStatus? graphqlStatus)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RequestListItemEntity() when $default != null:
-return $default(_that.id,_that.method,_that.uri,_that.startedAt,_that.state,_that.statusCode,_that.validStatus,_that.duration,_that.responseSize,_that.errorType,_that.requestContentType,_that.responseContentType,_that.hasFileUpload,_that.requestBodyIncomplete,_that.simulation);case _:
+return $default(_that.id,_that.method,_that.uri,_that.startedAt,_that.state,_that.statusCode,_that.validStatus,_that.duration,_that.responseSize,_that.errorType,_that.requestContentType,_that.responseContentType,_that.hasFileUpload,_that.requestBodyIncomplete,_that.simulation,_that.graphql,_that.graphqlStatus);case _:
   return orElse();
 
 }
@@ -210,10 +215,10 @@ return $default(_that.id,_that.method,_that.uri,_that.startedAt,_that.state,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'id')  String id, @JsonKey(name: 'method')  String method, @JsonKey(name: 'uri')  Uri uri, @JsonKey(name: 'started_at')  DateTime startedAt, @JsonKey(name: 'state')  RequestState state, @JsonKey(name: 'status_code')  int? statusCode, @JsonKey(name: 'valid_status')  bool? validStatus, @JsonKey(name: 'duration')  Duration? duration, @JsonKey(name: 'response_size')  int? responseSize, @JsonKey(name: 'error_type')  DioExceptionType? errorType, @JsonKey(name: 'request_content_type')  String? requestContentType, @JsonKey(name: 'response_content_type')  String? responseContentType, @JsonKey(name: 'has_file_upload')  bool hasFileUpload, @JsonKey(name: 'request_body_incomplete')  bool requestBodyIncomplete, @JsonKey(name: 'simulation')  RequestSimulationEntity? simulation)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'id')  String id, @JsonKey(name: 'method')  String method, @JsonKey(name: 'uri')  Uri uri, @JsonKey(name: 'started_at')  DateTime startedAt, @JsonKey(name: 'state')  RequestState state, @JsonKey(name: 'status_code')  int? statusCode, @JsonKey(name: 'valid_status')  bool? validStatus, @JsonKey(name: 'duration')  Duration? duration, @JsonKey(name: 'response_size')  int? responseSize, @JsonKey(name: 'error_type')  DioExceptionType? errorType, @JsonKey(name: 'request_content_type')  String? requestContentType, @JsonKey(name: 'response_content_type')  String? responseContentType, @JsonKey(name: 'has_file_upload')  bool hasFileUpload, @JsonKey(name: 'request_body_incomplete')  bool requestBodyIncomplete, @JsonKey(name: 'simulation')  RequestSimulationEntity? simulation, @JsonKey(name: 'graphql')  GraphQLInfoEntity? graphql, @JsonKey(name: 'graphql_status')  GraphQLStatus? graphqlStatus)  $default,) {final _that = this;
 switch (_that) {
 case _RequestListItemEntity():
-return $default(_that.id,_that.method,_that.uri,_that.startedAt,_that.state,_that.statusCode,_that.validStatus,_that.duration,_that.responseSize,_that.errorType,_that.requestContentType,_that.responseContentType,_that.hasFileUpload,_that.requestBodyIncomplete,_that.simulation);case _:
+return $default(_that.id,_that.method,_that.uri,_that.startedAt,_that.state,_that.statusCode,_that.validStatus,_that.duration,_that.responseSize,_that.errorType,_that.requestContentType,_that.responseContentType,_that.hasFileUpload,_that.requestBodyIncomplete,_that.simulation,_that.graphql,_that.graphqlStatus);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -230,10 +235,10 @@ return $default(_that.id,_that.method,_that.uri,_that.startedAt,_that.state,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'id')  String id, @JsonKey(name: 'method')  String method, @JsonKey(name: 'uri')  Uri uri, @JsonKey(name: 'started_at')  DateTime startedAt, @JsonKey(name: 'state')  RequestState state, @JsonKey(name: 'status_code')  int? statusCode, @JsonKey(name: 'valid_status')  bool? validStatus, @JsonKey(name: 'duration')  Duration? duration, @JsonKey(name: 'response_size')  int? responseSize, @JsonKey(name: 'error_type')  DioExceptionType? errorType, @JsonKey(name: 'request_content_type')  String? requestContentType, @JsonKey(name: 'response_content_type')  String? responseContentType, @JsonKey(name: 'has_file_upload')  bool hasFileUpload, @JsonKey(name: 'request_body_incomplete')  bool requestBodyIncomplete, @JsonKey(name: 'simulation')  RequestSimulationEntity? simulation)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'id')  String id, @JsonKey(name: 'method')  String method, @JsonKey(name: 'uri')  Uri uri, @JsonKey(name: 'started_at')  DateTime startedAt, @JsonKey(name: 'state')  RequestState state, @JsonKey(name: 'status_code')  int? statusCode, @JsonKey(name: 'valid_status')  bool? validStatus, @JsonKey(name: 'duration')  Duration? duration, @JsonKey(name: 'response_size')  int? responseSize, @JsonKey(name: 'error_type')  DioExceptionType? errorType, @JsonKey(name: 'request_content_type')  String? requestContentType, @JsonKey(name: 'response_content_type')  String? responseContentType, @JsonKey(name: 'has_file_upload')  bool hasFileUpload, @JsonKey(name: 'request_body_incomplete')  bool requestBodyIncomplete, @JsonKey(name: 'simulation')  RequestSimulationEntity? simulation, @JsonKey(name: 'graphql')  GraphQLInfoEntity? graphql, @JsonKey(name: 'graphql_status')  GraphQLStatus? graphqlStatus)?  $default,) {final _that = this;
 switch (_that) {
 case _RequestListItemEntity() when $default != null:
-return $default(_that.id,_that.method,_that.uri,_that.startedAt,_that.state,_that.statusCode,_that.validStatus,_that.duration,_that.responseSize,_that.errorType,_that.requestContentType,_that.responseContentType,_that.hasFileUpload,_that.requestBodyIncomplete,_that.simulation);case _:
+return $default(_that.id,_that.method,_that.uri,_that.startedAt,_that.state,_that.statusCode,_that.validStatus,_that.duration,_that.responseSize,_that.errorType,_that.requestContentType,_that.responseContentType,_that.hasFileUpload,_that.requestBodyIncomplete,_that.simulation,_that.graphql,_that.graphqlStatus);case _:
   return null;
 
 }
@@ -245,7 +250,7 @@ return $default(_that.id,_that.method,_that.uri,_that.startedAt,_that.state,_tha
 @JsonSerializable()
 
 class _RequestListItemEntity extends RequestListItemEntity {
-  const _RequestListItemEntity({@JsonKey(name: 'id') required this.id, @JsonKey(name: 'method') required this.method, @JsonKey(name: 'uri') required this.uri, @JsonKey(name: 'started_at') required this.startedAt, @JsonKey(name: 'state') required this.state, @JsonKey(name: 'status_code') this.statusCode, @JsonKey(name: 'valid_status') this.validStatus, @JsonKey(name: 'duration') this.duration, @JsonKey(name: 'response_size') this.responseSize, @JsonKey(name: 'error_type') this.errorType, @JsonKey(name: 'request_content_type') this.requestContentType, @JsonKey(name: 'response_content_type') this.responseContentType, @JsonKey(name: 'has_file_upload') this.hasFileUpload = false, @JsonKey(name: 'request_body_incomplete') this.requestBodyIncomplete = false, @JsonKey(name: 'simulation') this.simulation}): super._();
+  const _RequestListItemEntity({@JsonKey(name: 'id') required this.id, @JsonKey(name: 'method') required this.method, @JsonKey(name: 'uri') required this.uri, @JsonKey(name: 'started_at') required this.startedAt, @JsonKey(name: 'state') required this.state, @JsonKey(name: 'status_code') this.statusCode, @JsonKey(name: 'valid_status') this.validStatus, @JsonKey(name: 'duration') this.duration, @JsonKey(name: 'response_size') this.responseSize, @JsonKey(name: 'error_type') this.errorType, @JsonKey(name: 'request_content_type') this.requestContentType, @JsonKey(name: 'response_content_type') this.responseContentType, @JsonKey(name: 'has_file_upload') this.hasFileUpload = false, @JsonKey(name: 'request_body_incomplete') this.requestBodyIncomplete = false, @JsonKey(name: 'simulation') this.simulation, @JsonKey(name: 'graphql') this.graphql, @JsonKey(name: 'graphql_status') this.graphqlStatus}): super._();
   factory _RequestListItemEntity.fromJson(Map<String, dynamic> json) => _$RequestListItemEntityFromJson(json);
 
 /// Unique id of the capture.
@@ -279,6 +284,11 @@ class _RequestListItemEntity extends RequestListItemEntity {
 @override@JsonKey(name: 'request_body_incomplete') final  bool requestBodyIncomplete;
 /// The simulation rule that faked this request; null for real requests.
 @override@JsonKey(name: 'simulation') final  RequestSimulationEntity? simulation;
+/// What Dio Lens knows about a GraphQL request; null for other requests.
+@override@JsonKey(name: 'graphql') final  GraphQLInfoEntity? graphql;
+/// The GraphQL outcome of the response; null for other requests, while
+/// pending, after a failure without a response, or when unknown.
+@override@JsonKey(name: 'graphql_status') final  GraphQLStatus? graphqlStatus;
 
 /// Create a copy of RequestListItemEntity
 /// with the given fields replaced by the non-null parameter values.
@@ -293,18 +303,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RequestListItemEntity&&(identical(other.id, id) || other.id == id)&&(identical(other.method, method) || other.method == method)&&(identical(other.uri, uri) || other.uri == uri)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.state, state) || other.state == state)&&(identical(other.statusCode, statusCode) || other.statusCode == statusCode)&&(identical(other.validStatus, validStatus) || other.validStatus == validStatus)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.responseSize, responseSize) || other.responseSize == responseSize)&&(identical(other.errorType, errorType) || other.errorType == errorType)&&(identical(other.requestContentType, requestContentType) || other.requestContentType == requestContentType)&&(identical(other.responseContentType, responseContentType) || other.responseContentType == responseContentType)&&(identical(other.hasFileUpload, hasFileUpload) || other.hasFileUpload == hasFileUpload)&&(identical(other.requestBodyIncomplete, requestBodyIncomplete) || other.requestBodyIncomplete == requestBodyIncomplete)&&(identical(other.simulation, simulation) || other.simulation == simulation));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RequestListItemEntity&&(identical(other.id, id) || other.id == id)&&(identical(other.method, method) || other.method == method)&&(identical(other.uri, uri) || other.uri == uri)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.state, state) || other.state == state)&&(identical(other.statusCode, statusCode) || other.statusCode == statusCode)&&(identical(other.validStatus, validStatus) || other.validStatus == validStatus)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.responseSize, responseSize) || other.responseSize == responseSize)&&(identical(other.errorType, errorType) || other.errorType == errorType)&&(identical(other.requestContentType, requestContentType) || other.requestContentType == requestContentType)&&(identical(other.responseContentType, responseContentType) || other.responseContentType == responseContentType)&&(identical(other.hasFileUpload, hasFileUpload) || other.hasFileUpload == hasFileUpload)&&(identical(other.requestBodyIncomplete, requestBodyIncomplete) || other.requestBodyIncomplete == requestBodyIncomplete)&&(identical(other.simulation, simulation) || other.simulation == simulation)&&(identical(other.graphql, graphql) || other.graphql == graphql)&&(identical(other.graphqlStatus, graphqlStatus) || other.graphqlStatus == graphqlStatus));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,method,uri,startedAt,state,statusCode,validStatus,duration,responseSize,errorType,requestContentType,responseContentType,hasFileUpload,requestBodyIncomplete,simulation);
+    return Object.hash(runtimeType,id,method,uri,startedAt,state,statusCode,validStatus,duration,responseSize,errorType,requestContentType,responseContentType,hasFileUpload,requestBodyIncomplete,simulation,graphql,graphqlStatus);
 }
 
 @override
 String toString() {
-    return 'RequestListItemEntity(id: $id, method: $method, uri: $uri, startedAt: $startedAt, state: $state, statusCode: $statusCode, validStatus: $validStatus, duration: $duration, responseSize: $responseSize, errorType: $errorType, requestContentType: $requestContentType, responseContentType: $responseContentType, hasFileUpload: $hasFileUpload, requestBodyIncomplete: $requestBodyIncomplete, simulation: $simulation)';
+    return 'RequestListItemEntity(id: $id, method: $method, uri: $uri, startedAt: $startedAt, state: $state, statusCode: $statusCode, validStatus: $validStatus, duration: $duration, responseSize: $responseSize, errorType: $errorType, requestContentType: $requestContentType, responseContentType: $responseContentType, hasFileUpload: $hasFileUpload, requestBodyIncomplete: $requestBodyIncomplete, simulation: $simulation, graphql: $graphql, graphqlStatus: $graphqlStatus)';
 }
 
 
@@ -315,7 +325,7 @@ abstract mixin class _$RequestListItemEntityCopyWith<$Res> implements $RequestLi
   factory _$RequestListItemEntityCopyWith(_RequestListItemEntity value, $Res Function(_RequestListItemEntity) _then) = __$RequestListItemEntityCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'id') String id,@JsonKey(name: 'method') String method,@JsonKey(name: 'uri') Uri uri,@JsonKey(name: 'started_at') DateTime startedAt,@JsonKey(name: 'state') RequestState state,@JsonKey(name: 'status_code') int? statusCode,@JsonKey(name: 'valid_status') bool? validStatus,@JsonKey(name: 'duration') Duration? duration,@JsonKey(name: 'response_size') int? responseSize,@JsonKey(name: 'error_type') DioExceptionType? errorType,@JsonKey(name: 'request_content_type') String? requestContentType,@JsonKey(name: 'response_content_type') String? responseContentType,@JsonKey(name: 'has_file_upload') bool hasFileUpload,@JsonKey(name: 'request_body_incomplete') bool requestBodyIncomplete,@JsonKey(name: 'simulation') RequestSimulationEntity? simulation
+@JsonKey(name: 'id') String id,@JsonKey(name: 'method') String method,@JsonKey(name: 'uri') Uri uri,@JsonKey(name: 'started_at') DateTime startedAt,@JsonKey(name: 'state') RequestState state,@JsonKey(name: 'status_code') int? statusCode,@JsonKey(name: 'valid_status') bool? validStatus,@JsonKey(name: 'duration') Duration? duration,@JsonKey(name: 'response_size') int? responseSize,@JsonKey(name: 'error_type') DioExceptionType? errorType,@JsonKey(name: 'request_content_type') String? requestContentType,@JsonKey(name: 'response_content_type') String? responseContentType,@JsonKey(name: 'has_file_upload') bool hasFileUpload,@JsonKey(name: 'request_body_incomplete') bool requestBodyIncomplete,@JsonKey(name: 'simulation') RequestSimulationEntity? simulation,@JsonKey(name: 'graphql') GraphQLInfoEntity? graphql,@JsonKey(name: 'graphql_status') GraphQLStatus? graphqlStatus
 });
 
 
@@ -332,7 +342,7 @@ class __$RequestListItemEntityCopyWithImpl<$Res>
 
 /// Create a copy of RequestListItemEntity
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? method = null,Object? uri = null,Object? startedAt = null,Object? state = null,Object? statusCode = freezed,Object? validStatus = freezed,Object? duration = freezed,Object? responseSize = freezed,Object? errorType = freezed,Object? requestContentType = freezed,Object? responseContentType = freezed,Object? hasFileUpload = null,Object? requestBodyIncomplete = null,Object? simulation = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? method = null,Object? uri = null,Object? startedAt = null,Object? state = null,Object? statusCode = freezed,Object? validStatus = freezed,Object? duration = freezed,Object? responseSize = freezed,Object? errorType = freezed,Object? requestContentType = freezed,Object? responseContentType = freezed,Object? hasFileUpload = null,Object? requestBodyIncomplete = null,Object? simulation = freezed,Object? graphql = freezed,Object? graphqlStatus = freezed,}) {
   return _then(_RequestListItemEntity(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,method: null == method ? _self.method : method // ignore: cast_nullable_to_non_nullable
@@ -349,7 +359,9 @@ as String?,responseContentType: freezed == responseContentType ? _self.responseC
 as String?,hasFileUpload: null == hasFileUpload ? _self.hasFileUpload : hasFileUpload // ignore: cast_nullable_to_non_nullable
 as bool,requestBodyIncomplete: null == requestBodyIncomplete ? _self.requestBodyIncomplete : requestBodyIncomplete // ignore: cast_nullable_to_non_nullable
 as bool,simulation: freezed == simulation ? _self.simulation : simulation // ignore: cast_nullable_to_non_nullable
-as RequestSimulationEntity?,
+as RequestSimulationEntity?,graphql: freezed == graphql ? _self.graphql : graphql // ignore: cast_nullable_to_non_nullable
+as GraphQLInfoEntity?,graphqlStatus: freezed == graphqlStatus ? _self.graphqlStatus : graphqlStatus // ignore: cast_nullable_to_non_nullable
+as GraphQLStatus?,
   ));
 }
 

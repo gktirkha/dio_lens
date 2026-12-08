@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 
 import '../core/enums/request_state.dart';
 import '../core/utils/format_utils.dart';
+import '../features/graphql/domain/entities/graphql_result.dart';
+import '../features/graphql/domain/utils/graphql_detector.dart';
 import '../features/request_detail/domain/entities/request_detail_entity.dart';
 import '../core/utils/background/run_in_background.dart';
 
@@ -37,6 +39,13 @@ abstract final class RequestCapture {
       requestContentType: captured.body == null ? null : contentType,
       requestBody: captured.body,
       requestSize: captured.size,
+      // `extra` is not stored, so GraphQL is recognised now.
+      graphql: GraphQLDetector.detect(
+        extra: options.extra,
+        uri: options.uri,
+        body: captured.body,
+        contentType: contentType,
+      ),
       clientName: clientName,
       hasFileUpload: data is FormData && data.files.isNotEmpty,
       requestBodyIncomplete: switch (data) {
@@ -191,7 +200,7 @@ abstract final class RequestCapture {
 
   static String _truncated(List<int> bytes, int max) =>
       '${utf8.decode(bytes.sublist(0, max), allowMalformed: true)}\n\n'
-      '… Truncated by Dio Lens: showing the first '
+      '${GraphQLResult.truncationMarker} showing the first '
       '${FormatUtils.bytes(max)} of ${FormatUtils.bytes(bytes.length)}.';
 
   static bool _isJson(String type) => type.contains('json');

@@ -30,6 +30,13 @@ _RequestListItemEntity _$RequestListItemEntityFromJson(
       : RequestSimulationEntity.fromJson(
           json['simulation'] as Map<String, dynamic>,
         ),
+  graphql: json['graphql'] == null
+      ? null
+      : GraphQLInfoEntity.fromJson(json['graphql'] as Map<String, dynamic>),
+  graphqlStatus: $enumDecodeNullable(
+    _$GraphQLStatusEnumMap,
+    json['graphql_status'],
+  ),
 );
 
 Map<String, dynamic> _$RequestListItemEntityToJson(
@@ -50,6 +57,8 @@ Map<String, dynamic> _$RequestListItemEntityToJson(
   'has_file_upload': instance.hasFileUpload,
   'request_body_incomplete': instance.requestBodyIncomplete,
   'simulation': instance.simulation?.toJson(),
+  'graphql': instance.graphql?.toJson(),
+  'graphql_status': _$GraphQLStatusEnumMap[instance.graphqlStatus],
 };
 
 const _$RequestStateEnumMap = {
@@ -68,4 +77,12 @@ const _$DioExceptionTypeEnumMap = {
   DioExceptionType.connectionError: 'connectionError',
   DioExceptionType.unknown: 'unknown',
   DioExceptionType.transformTimeout: 'transformTimeout',
+};
+
+const _$GraphQLStatusEnumMap = {
+  GraphQLStatus.success: 'success',
+  GraphQLStatus.partial: 'partial',
+  GraphQLStatus.error: 'error',
+  GraphQLStatus.none: 'none',
+  GraphQLStatus.invalid: 'invalid',
 };

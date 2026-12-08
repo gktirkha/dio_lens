@@ -20,5 +20,7 @@ extension RequestListItemMapper on RequestDetailEntity {
     hasFileUpload: hasFileUpload,
     requestBodyIncomplete: requestBodyIncomplete,
     simulation: simulation,
+    graphql: graphql,
+    graphqlStatus: graphqlResult?.status,
   );
 }
