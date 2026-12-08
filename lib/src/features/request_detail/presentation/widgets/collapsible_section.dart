@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/keep_alive.dart';
 import '../../../../theme/dio_lens_theme.dart';
 
 /// Titled section that expands and collapses on tap.
@@ -29,11 +30,13 @@ class CollapsibleSection extends StatefulWidget {
   State<CollapsibleSection> createState() => _CollapsibleSectionState();
 }
 
-class _CollapsibleSectionState extends State<CollapsibleSection> {
+class _CollapsibleSectionState extends State<CollapsibleSection>
+    with AutomaticKeepAliveClientMixin, KeepAliveOnceChanged {
   late bool _expanded = widget.initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = DioLensTheme.of(context);
     final trailing = widget.trailingLabel;
     return Container(
@@ -52,7 +55,10 @@ class _CollapsibleSectionState extends State<CollapsibleSection> {
             child: Material(
               color: theme.surface2,
               child: InkWell(
-                onTap: () => setState(() => _expanded = !_expanded),
+                onTap: () {
+                  markChanged();
+                  setState(() => _expanded = !_expanded);
+                },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 13,

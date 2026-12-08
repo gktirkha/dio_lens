@@ -13,6 +13,7 @@ import '../../../simulation/presentation/pages/simulation_editor_sheet.dart';
 import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 import '../../domain/entities/request_detail_entity.dart';
 import '../controllers/request_detail_controller.dart';
+import '../../../../core/widgets/keep_alive.dart';
 import '../widgets/overview_tab.dart';
 import '../widgets/request_detail_header.dart';
 import '../widgets/request_tab.dart';
@@ -312,18 +313,26 @@ class _DetailBody extends StatelessWidget {
           ),
           Expanded(
             child: TabBarView(
+              // Kept alive, so sections opened on a tab and its scroll
+              // position stay when switching tabs.
               children: [
-                OverviewTab(
-                  request: request,
-                  settings: settings,
-                  leading: overviewLeading,
+                KeepAlivePage(
+                  child: OverviewTab(
+                    request: request,
+                    settings: settings,
+                    leading: overviewLeading,
+                  ),
                 ),
-                RequestTab(
-                  request: request,
-                  settings: settings,
-                  sentView: sentView,
+                KeepAlivePage(
+                  child: RequestTab(
+                    request: request,
+                    settings: settings,
+                    sentView: sentView,
+                  ),
                 ),
-                ResponseTab(request: request, settings: settings),
+                KeepAlivePage(
+                  child: ResponseTab(request: request, settings: settings),
+                ),
               ],
             ),
           ),

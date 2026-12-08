@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/utils/clipboard_utils.dart';
+import '../../../../core/widgets/keep_alive.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import 'json_tree_view.dart';
 import 'key_value_box.dart';
@@ -85,20 +86,25 @@ class _JsonBody extends StatefulWidget {
   State<_JsonBody> createState() => _JsonBodyState();
 }
 
-class _JsonBodyState extends State<_JsonBody> {
+class _JsonBodyState extends State<_JsonBody>
+    with AutomaticKeepAliveClientMixin, KeepAliveOnceChanged {
   bool _pretty = true;
   late final String _raw = const JsonEncoder.withIndent('  ')
       .convert(widget.body);
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Toolbar(
           leading: _PrettyRawToggle(
             pretty: _pretty,
-            onChanged: (pretty) => setState(() => _pretty = pretty),
+            onChanged: (pretty) {
+              markChanged();
+              setState(() => _pretty = pretty);
+            },
           ),
           copyText: _raw,
         ),
