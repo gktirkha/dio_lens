@@ -295,7 +295,7 @@ class _Meta extends StatelessWidget {
         if (requestType != null) add('${type(requestType)} → …');
       case RequestState.failed:
         add(
-          item.errorType?.name ?? 'error',
+          item.errorLabel ?? 'error',
           TextStyle(color: theme.danger, fontWeight: FontWeight.w600),
         );
         add(FormatUtils.duration(item.duration));
@@ -346,5 +346,5 @@ String _hostLine(RequestListItemEntity item) {
     '${item.host}${item.path}',
     if (graphql.hasUploads) 'upload',
     if (graphql.retries > 0) 'retry #${graphql.retries}',
-  ].join('  ·  ');
+  ].join(' · ');
 }

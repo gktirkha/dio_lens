@@ -59,7 +59,7 @@ class OverviewTab extends StatelessWidget {
     final baseStatusText = switch (statusClass) {
       RequestStatusClass.pending => 'PENDING',
       RequestStatusClass.error =>
-        'ERR${request.errorType == null ? '' : ' · ${request.errorType!.name}'}',
+        'ERR${request.errorLabel == null ? '' : ' · ${request.errorLabel}'}',
       _ => '${request.statusCode ?? 'ERR'}',
     };
     final statusText = graphqlErrors > 0

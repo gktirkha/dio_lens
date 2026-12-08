@@ -39,7 +39,11 @@ class ResponseTab extends StatelessWidget {
     final sections = switch (request.state) {
       RequestState.pending => [const _Waiting()],
       RequestState.failed => [
-        ErrorCard(type: request.errorType, message: request.errorMessage),
+        ErrorCard(
+          type: request.errorType,
+          retriedAs: request.retriedAs,
+          message: request.errorMessage,
+        ),
         if (request.stackTrace case final trace? when trace.isNotEmpty)
           StackTraceSection(stackTrace: trace),
       ],

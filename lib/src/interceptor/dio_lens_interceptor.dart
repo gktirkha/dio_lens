@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/runtime/dio_lens_runtime.dart';
+import '../core/storage/dio_lens_store.dart';
+import '../features/graphql/domain/entities/graphql_info_entity.dart';
 import '../features/request_detail/domain/entities/request_detail_entity.dart';
 import '../features/console/data/dio_lens_console_logger.dart';
 import '../features/console/domain/entities/dio_lens_console_settings.dart';
@@ -37,6 +39,9 @@ class DioLensInterceptor extends Interceptor {
   final String? _name;
 
   static const String _captureKey = 'dio_lens_capture';
+
+  /// Captures whose response or error reached Dio Lens.
+  static final Expando<bool> _finishing = Expando('dio_lens_finishing');
   static const String _timeStampKey = '_dio_lens_timeStamp_';
 
   final DioLensConsoleLogger _consoleLogger;
@@ -68,6 +73,7 @@ class DioLensInterceptor extends Interceptor {
           runtime.simulations.noteClientWithoutDio(_name);
         }
       }
+      _settleRetried(options, store);
       final capture =
           RequestCapture.pending(
             id: id,
@@ -134,6 +140,7 @@ class DioLensInterceptor extends Interceptor {
     if (runtime == null || !runtime.uiEnabled) return;
     final capture = options.extra[_captureKey];
     if (capture is! Future<RequestDetailEntity>) return;
+    _finishing[capture] = true;
 
     Future<void> finish() async {
       final request = await capture;
@@ -167,6 +174,33 @@ class DioLensInterceptor extends Interceptor {
     }
 
     finish().catchError(_log);
+  }
+
+  /// A dio_graphql retry copies the request's `extra`, capture included. When
+  /// that capture never finished, an interceptor before Dio Lens answered the
+  /// request with this retry, so it is settled now instead of staying pending.
+  static void _settleRetried(RequestOptions options, DioLensStore store) {
+    final original = options.extra[_captureKey];
+    final retry = options.extra[GraphQLExtraKeys.retries];
+    if (original is! Future<RequestDetailEntity> ||
+        retry is! int ||
+        retry < 1 ||
+        _finishing[original] == true) {
+      return;
+    }
+    _finishing[original] = true;
+    final startedAt = DateTime.now();
+    original
+        .then(
+          (request) => store.update(
+            RequestCapture.retried(
+              request,
+              retry: retry,
+              finishedAt: startedAt,
+            ),
+          ),
+        )
+        .catchError(_log);
   }
 
   static DioLensSimulationStore? _simulationStore() {

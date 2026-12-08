@@ -98,7 +98,7 @@ abstract final class ExportBuilder {
       'timings': {'send': 0, 'wait': time, 'receive': 0},
       if (r.state == RequestState.pending) 'comment': 'Pending',
       if (r.state == RequestState.failed)
-        '_error': '${r.errorType?.name ?? 'unknown'}: ${r.errorMessage ?? ''}',
+        '_error': '${r.errorLabel ?? 'unknown'}: ${r.errorMessage ?? ''}',
     };
   }
 

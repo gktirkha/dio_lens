@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:dio_lens/dio_lens.dart';
 import 'package:dio_lens/src/core/enums/request_state.dart';
 import 'package:dio_lens/src/core/runtime/dio_lens_runtime.dart';
+import 'package:dio_lens/src/features/request_detail/domain/entities/request_detail_entity.dart';
+import 'package:dio_lens/src/features/request_home/data/mappers/request_list_item_mapper.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -218,6 +220,84 @@ void main() {
       final body = lines.indexWhere((l) => l.contains('[RESPONSE] ║ Body'));
       expect(lines[body + 1], '║');
       expect(lines[body + 2], startsWith('╚'));
+    });
+  });
+
+  group('GraphQL retries', () {
+    const gqlExtra = {'gql.operationType': 'query', 'gql.operationName': 'Me'};
+
+    Future<List<RequestDetailEntity>> run({required bool retryFirst}) async {
+      DioLens.init(
+        navigatorKey: GlobalKey(),
+        storage: MemoryStorage(),
+        uiMode: DioLensMode.enabled,
+        consoleMode: DioLensMode.disabled,
+        settings: _quiet,
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
+        ..httpClientAdapter = FakeAdapter(
+          (o) async => FakeAdapter.json(
+            o.extra['gql.retries'] == null
+                ? {
+                    'errors': [
+                      {
+                        'message': 'expired',
+                        'extensions': {'code': 'UNAUTHENTICATED'},
+                      },
+                    ],
+                  }
+                : {
+                    'data': {'me': 1},
+                  },
+          ),
+        );
+      // Like dio_graphql's GqlInterceptor.retry: copies extra, bumps retries.
+      final retrying = InterceptorsWrapper(
+        onResponse: (response, handler) async {
+          final options = response.requestOptions;
+          if (options.extra['gql.retries'] != null ||
+              (response.data as Map)['errors'] == null) {
+            return handler.next(response);
+          }
+          handler.resolve(
+            await dio.fetch<dynamic>(
+              options.copyWith(extra: {...options.extra, 'gql.retries': 1}),
+            ),
+          );
+        },
+      );
+      final lens = DioLensInterceptor(dio: dio);
+      dio.interceptors.addAll(retryFirst ? [retrying, lens] : [lens, retrying]);
+
+      final response = await dio.post<dynamic>(
+        '/graphql',
+        data: {'query': 'query Me { me }'},
+        options: Options(extra: gqlExtra),
+      );
+      expect((response.data as Map)['data'], {'me': 1});
+      await drain();
+      final store = DioLensRuntime.current!.store;
+      return [
+        for (final s in store.requests.reversed)
+          (await store.getRequest(s.id))!,
+      ];
+    }
+
+    test('an attempt answered by an earlier retry is settled', () async {
+      final [first, retry] = await run(retryFirst: true);
+      expect(first.state, RequestState.failed);
+      expect(first.retriedAs, 1);
+      expect(first.toListItem().errorLabel, 'retried');
+      expect(retry.state, RequestState.completed);
+      expect(retry.graphql?.retries, 1);
+    });
+
+    test('an attempt Dio Lens saw keeps its own result', () async {
+      final [first, retry] = await run(retryFirst: false);
+      expect(first.state, RequestState.completed);
+      expect(first.graphqlResult?.errors.single.code, 'UNAUTHENTICATED');
+      expect(first.retriedAs, isNull);
+      expect(retry.state, RequestState.completed);
     });
   });
 }

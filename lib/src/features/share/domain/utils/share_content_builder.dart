@@ -23,7 +23,7 @@ abstract final class ShareContentBuilder {
     );
     final status = switch (r.state) {
       RequestState.pending => 'Pending',
-      RequestState.failed => 'Failed (${r.errorType?.name ?? 'unknown'})',
+      RequestState.failed => 'Failed (${r.errorLabel ?? 'unknown'})',
       RequestState.completed => '${r.statusCode ?? '—'}',
     };
     final out = StringBuffer();
@@ -50,7 +50,13 @@ abstract final class ShareContentBuilder {
 
     if (r.state == RequestState.failed) {
       _section(out, 'Error');
-      _field(out, 'Type', 'DioExceptionType.${r.errorType?.name ?? 'unknown'}');
+      _field(
+        out,
+        'Type',
+        r.retriedAs != null
+            ? 'Retried (retry #${r.retriedAs})'
+            : 'DioExceptionType.${r.errorType?.name ?? 'unknown'}',
+      );
       _field(out, 'Message', r.errorMessage ?? '—');
       if (r.stackTrace case final stack? when stack.isNotEmpty) {
         out

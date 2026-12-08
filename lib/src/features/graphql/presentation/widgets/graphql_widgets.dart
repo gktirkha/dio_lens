@@ -407,7 +407,6 @@ class GraphQLErrorsBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
-    final mono = theme.monoTextStyle.copyWith(fontSize: 11.5);
     final copyAll = const JsonEncoder.withIndent('  ').convert([
       for (final e in errors)
         {
@@ -420,18 +419,44 @@ class GraphQLErrorsBox extends StatelessWidget {
             ],
         },
     ]);
+    final loc = theme.monoTextStyle.copyWith(
+      fontSize: 11.5,
+      height: 1.5,
+      color: theme.textMuted,
+    );
+    Widget line(String label, String value) => Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '${label.toUpperCase()}  ',
+            style: TextStyle(
+              fontSize: 10,
+              letterSpacing: 1,
+              fontWeight: FontWeight.w500,
+              color: theme.textFaint,
+            ),
+          ),
+          TextSpan(text: value, style: loc),
+        ],
+      ),
+      textDirection: TextDirection.ltr,
+    );
     return Container(
       decoration: BoxDecoration(
-        color: theme.dangerBackground.withValues(alpha: 0.35),
-        border: Border.all(color: theme.danger.withValues(alpha: 0.35)),
+        color: theme.surface2.withValues(alpha: 0.5),
+        border: Border.all(color: theme.border),
         borderRadius: BorderRadius.circular(12),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
+          Container(
             padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 6, 4),
+            decoration: BoxDecoration(
+              color: theme.surface2.withValues(alpha: 0.7),
+              border: Border(bottom: BorderSide(color: theme.border)),
+            ),
             child: Row(
               children: [
                 Expanded(child: OverviewLabel('Errors · ${errors.length}')),
@@ -439,13 +464,13 @@ class GraphQLErrorsBox extends StatelessWidget {
               ],
             ),
           ),
-          for (final e in errors)
+          for (final (i, e) in errors.indexed)
             Container(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: theme.danger.withValues(alpha: 0.2)),
-                ),
+                border: i == 0
+                    ? null
+                    : Border(top: BorderSide(color: theme.border)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,8 +483,7 @@ class GraphQLErrorsBox extends StatelessWidget {
                           e.message,
                           style: TextStyle(
                             fontSize: 13,
-                            height: 1.4,
-                            fontWeight: FontWeight.w600,
+                            height: 1.45,
                             color: theme.text,
                           ),
                         ),
@@ -475,16 +499,15 @@ class GraphQLErrorsBox extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (e.pathText != null || e.locations.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      [
-                        if (e.pathText case final path?) 'at $path',
-                        if (e.locations.isNotEmpty)
-                          'line ${e.locations.map((l) => '${l.line}:${l.column}').join(', ')}',
-                      ].join(' · '),
-                      textDirection: TextDirection.ltr,
-                      style: mono.copyWith(color: theme.textFaint),
+                  if (e.pathText case final path?) ...[
+                    const SizedBox(height: 6),
+                    line('Path', path),
+                  ],
+                  if (e.locations.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    line(
+                      'At',
+                      'line:col ${e.locations.map((l) => '${l.line}:${l.column}').join(', ')}',
                     ),
                   ],
                 ],

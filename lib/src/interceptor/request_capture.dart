@@ -99,6 +99,23 @@ abstract final class RequestCapture {
     stackTrace: error.stackTrace.toString(),
   );
 
+  /// The request was answered by an earlier interceptor with its retry
+  /// ([retry] is the retry's number), so its own response never reached Dio
+  /// Lens.
+  static RequestDetailEntity retried(
+    RequestDetailEntity request, {
+    required int retry,
+    required DateTime finishedAt,
+  }) => request.copyWith(
+    state: RequestState.failed,
+    duration: finishedAt.difference(request.startedAt),
+    errorType: DioExceptionType.unknown,
+    retriedAs: retry,
+    errorMessage:
+        'An interceptor before Dio Lens answered this request with retry '
+        '#$retry, so its own response was not seen.',
+  );
+
   /// What the Dio's `validateStatus` (the app's own, or Dio's default of 2xx)
   /// says of the response's status; null when it throws.
   static bool? _validStatus(Response<dynamic> response) {

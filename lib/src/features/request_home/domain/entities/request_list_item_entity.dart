@@ -48,6 +48,9 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
     /// Why the request failed without a response; null otherwise.
     @JsonKey(name: 'error_type') DioExceptionType? errorType,
 
+    /// The retry number that replaced this attempt; null otherwise.
+    @JsonKey(name: 'retried_as') int? retriedAs,
+
     /// MIME type of the request body; null when there is none.
     @JsonKey(name: 'request_content_type') String? requestContentType,
 
@@ -82,6 +85,10 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
 
   /// Host of [uri].
   String get host => uri.host;
+
+  /// Short name of why the request failed: `retried` or the Dio exception
+  /// type; null when unknown.
+  String? get errorLabel => retriedAs != null ? 'retried' : errorType?.name;
 
   /// Path of [uri]; `/` when empty.
   String get path => uri.path.isEmpty ? '/' : uri.path;

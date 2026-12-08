@@ -80,6 +80,10 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
     /// Why the request failed without a response; null otherwise.
     @JsonKey(name: 'error_type') DioExceptionType? errorType,
 
+    /// The retry number that replaced this attempt, when an interceptor
+    /// before Dio Lens answered it with a retry; null otherwise.
+    @JsonKey(name: 'retried_as') int? retriedAs,
+
     /// Error message of a failed request.
     @JsonKey(name: 'error_message') String? errorMessage,
 
@@ -111,6 +115,10 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
 
   /// Host of [uri].
   String get host => uri.host;
+
+  /// Short name of why the request failed: `retried` or the Dio exception
+  /// type; null when unknown.
+  String? get errorLabel => retriedAs != null ? 'retried' : errorType?.name;
 
   /// Path of [uri]; `/` when empty.
   String get path => uri.path.isEmpty ? '/' : uri.path;

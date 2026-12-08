@@ -17,6 +17,7 @@ extension RequestListItemMapper on RequestDetailEntity {
       duration: duration,
       responseSize: responseSize,
       errorType: errorType,
+      retriedAs: retriedAs,
       requestContentType: requestContentType,
       responseContentType: responseContentType,
       hasFileUpload: hasFileUpload,

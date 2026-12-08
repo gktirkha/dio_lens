@@ -119,7 +119,7 @@ void main() {
         find.textContaining('AddTags', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('api.example.com/graphql  ·  retry #1'), findsOneWidget);
+      expect(find.text('api.example.com/graphql · retry #1'), findsOneWidget);
       expect(find.text('/graphql'), findsNothing);
     });
 
@@ -226,7 +226,8 @@ void main() {
       expect(find.text('Partial: data with 2 errors'), findsOneWidget);
       expect(find.text('ERRORS · 2'), findsOneWidget);
       expect(find.text('BAD_USER_INPUT'), findsOneWidget);
-      expect(find.text('at addTags · line 2:3'), findsOneWidget);
+      expect(find.text('PATH  addTags', findRichText: true), findsOneWidget);
+      expect(find.text('AT  line:col 2:3', findRichText: true), findsOneWidget);
       expect(find.text('DATA'), findsOneWidget);
       expect(find.text('Raw body'), findsOneWidget);
     });
