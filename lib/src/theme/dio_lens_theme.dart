@@ -43,6 +43,8 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
     required this.methodQueryBackground,
     required this.simulation,
     required this.simulationBackground,
+    required this.graphql,
+    required this.graphqlBackground,
     required this.jsonKey,
     required this.jsonString,
     required this.jsonNumber,
@@ -167,6 +169,12 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
 
   /// Simulation background.
   final Color simulationBackground;
+
+  /// GraphQL: operation tags, the operation type and document keywords.
+  final Color graphql;
+
+  /// GraphQL background.
+  final Color graphqlBackground;
 
   /// JSON keys.
   final Color jsonKey;
@@ -534,6 +542,8 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
     Color? methodQueryBackground,
     Color? simulation,
     Color? simulationBackground,
+    Color? graphql,
+    Color? graphqlBackground,
     Color? jsonKey,
     Color? jsonString,
     Color? jsonNumber,
@@ -586,6 +596,8 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
           methodQueryBackground ?? this.methodQueryBackground,
       simulation: simulation ?? this.simulation,
       simulationBackground: simulationBackground ?? this.simulationBackground,
+      graphql: graphql ?? this.graphql,
+      graphqlBackground: graphqlBackground ?? this.graphqlBackground,
       jsonKey: jsonKey ?? this.jsonKey,
       jsonString: jsonString ?? this.jsonString,
       jsonNumber: jsonNumber ?? this.jsonNumber,
@@ -653,6 +665,8 @@ class DioLensTheme extends ThemeExtension<DioLensTheme> {
       ),
       simulation: c(simulation, other.simulation),
       simulationBackground: c(simulationBackground, other.simulationBackground),
+      graphql: c(graphql, other.graphql),
+      graphqlBackground: c(graphqlBackground, other.graphqlBackground),
       jsonKey: c(jsonKey, other.jsonKey),
       jsonString: c(jsonString, other.jsonString),
       jsonNumber: c(jsonNumber, other.jsonNumber),

@@ -12,7 +12,15 @@ class StatusFilterBar extends StatelessWidget {
     required this.onSelected,
     this.simulatedSelected = false,
     this.onSimulatedToggled,
+    this.graphqlErrorsSelected = false,
+    this.onGraphqlErrorsToggled,
   });
+
+  /// Whether the GQL errors chip is on.
+  final bool graphqlErrorsSelected;
+
+  /// Toggles the GQL errors chip; null hides it.
+  final ValueChanged<bool>? onGraphqlErrorsToggled;
 
   /// Whether the Simulated chip is on.
   final bool simulatedSelected;
@@ -49,6 +57,15 @@ class StatusFilterBar extends StatelessWidget {
               icon: Icons.science_outlined,
               selected: simulatedSelected,
               onTap: () => toggle(!simulatedSelected),
+            ),
+          ],
+          if (onGraphqlErrorsToggled case final toggle?) ...[
+            const SizedBox(width: 6),
+            _FilterChip(
+              label: 'GQL errors',
+              icon: Icons.error_outline_rounded,
+              selected: graphqlErrorsSelected,
+              onTap: () => toggle(!graphqlErrorsSelected),
             ),
           ],
         ],

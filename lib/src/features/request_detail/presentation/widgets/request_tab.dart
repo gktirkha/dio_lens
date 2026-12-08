@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/utils/format_utils.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/enums/dio_lens_redaction_target.dart';
 import '../../domain/entities/request_detail_entity.dart';
+import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 import 'body_view.dart';
+import 'collapsible_section.dart';
 import 'key_value_box.dart';
 import 'overview_widgets.dart';
 
@@ -70,6 +73,12 @@ class RequestTab extends StatelessWidget {
     Widget? leading,
   ) {
     final params = request.queryParameters;
+    final graphql = graphqlRequestSections(request);
+    final body = BodyView(
+      body: request.requestBody,
+      contentType: request.requestContentType,
+      emptyLabel: 'No request body.',
+    );
     final sections = <Widget>[
       ?leading,
       if (request.requestHeaders.isEmpty)
@@ -90,6 +99,7 @@ class RequestTab extends StatelessWidget {
               ),
           ],
         ),
+      ...?graphql,
       if (params.isNotEmpty)
         KeyValueBox(
           title: 'Query params',
@@ -106,18 +116,25 @@ class RequestTab extends StatelessWidget {
               ),
           ],
         ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const OverviewLabel('Body'),
-          const SizedBox(height: 6),
-          BodyView(
-            body: request.requestBody,
-            contentType: request.requestContentType,
-            emptyLabel: 'No request body.',
-          ),
-        ],
-      ),
+      if (graphql != null)
+        // The GraphQL sections above show what the body says; the body as
+        // sent stays one tap away.
+        CollapsibleSection(
+          title: 'Raw body',
+          trailingLabel: request.requestBody == null
+              ? 'none'
+              : FormatUtils.shortContentType(request.requestContentType),
+          child: body,
+        )
+      else
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const OverviewLabel('Body'),
+            const SizedBox(height: 6),
+            body,
+          ],
+        ),
     ];
 
     return ListView.separated(

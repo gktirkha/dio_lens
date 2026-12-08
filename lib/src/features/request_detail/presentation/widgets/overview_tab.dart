@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/enums/request_status_class.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
 import '../../../../core/utils/format_utils.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/enums/dio_lens_redaction_target.dart';
 import '../../../settings/domain/utils/request_redactor.dart';
 import '../../domain/entities/request_detail_entity.dart';
+import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 import 'key_value_box.dart';
 import 'overview_widgets.dart';
 
@@ -50,22 +52,41 @@ class OverviewTab extends StatelessWidget {
     );
     final params = request.queryParameters;
     final statusClass = request.statusClass;
-    final statusText = switch (statusClass) {
+    final graphqlErrors = request.graphqlResult?.errors.length ?? 0;
+    final graphqlFailed = request.graphqlFailed(
+      errorsAreFailures: settings.graphqlErrorsAreFailures,
+    );
+    final baseStatusText = switch (statusClass) {
       RequestStatusClass.pending => 'PENDING',
       RequestStatusClass.error =>
         'ERR${request.errorType == null ? '' : ' · ${request.errorType!.name}'}',
       _ => '${request.statusCode ?? 'ERR'}',
     };
-    final statusColor = switch (statusClass) {
+    final statusText = graphqlErrors > 0
+        ? '$baseStatusText · $graphqlErrors GraphQL error'
+              '${graphqlErrors == 1 ? '' : 's'}'
+        : request.graphqlResult?.status == GraphQLStatus.invalid
+        ? '$baseStatusText · not a GraphQL response'
+        : baseStatusText;
+    final httpColor = switch (statusClass) {
       RequestStatusClass.success => theme.success,
       RequestStatusClass.clientError => theme.warning,
       RequestStatusClass.serverError ||
       RequestStatusClass.error => theme.danger,
       _ => null,
     };
+    // Partial data on a 2xx is a warning; errors and no data, or a body that
+    // is not GraphQL, are failures.
+    final statusColor = !graphqlFailed
+        ? httpColor
+        : request.graphqlResult?.status == GraphQLStatus.partial &&
+              statusClass == RequestStatusClass.success
+        ? theme.warning
+        : theme.danger;
 
     final fields = <Widget>[
       ?leading,
+      if (request.graphql != null) GraphQLOverviewBox(request: request),
       OverviewField(
         label: 'Full URL',
         value: _readable(shown.uri),

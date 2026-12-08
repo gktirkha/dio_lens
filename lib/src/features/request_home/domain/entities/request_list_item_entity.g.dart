@@ -37,6 +37,7 @@ _RequestListItemEntity _$RequestListItemEntityFromJson(
     _$GraphQLStatusEnumMap,
     json['graphql_status'],
   ),
+  graphqlErrorCount: (json['graphql_error_count'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$RequestListItemEntityToJson(
@@ -59,6 +60,7 @@ Map<String, dynamic> _$RequestListItemEntityToJson(
   'simulation': instance.simulation?.toJson(),
   'graphql': instance.graphql?.toJson(),
   'graphql_status': _$GraphQLStatusEnumMap[instance.graphqlStatus],
+  'graphql_error_count': instance.graphqlErrorCount,
 };
 
 const _$RequestStateEnumMap = {

@@ -161,6 +161,7 @@ class DioLensInterceptor extends Interceptor {
           finished,
           duration: settings.notificationDuration,
           position: settings.notificationPosition,
+          graphqlErrorsAreFailures: settings.graphqlErrorsAreFailures,
         );
       }
     }

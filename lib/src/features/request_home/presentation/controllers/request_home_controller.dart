@@ -7,6 +7,7 @@ import '../../../../core/utils/debouncer.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/use_cases/watch_settings_use_case.dart';
 import '../../domain/entities/request_filter_params.dart';
+import '../../domain/entities/request_kind_filter.dart';
 import '../../domain/entities/request_list_item_entity.dart';
 import '../../domain/entities/request_status_filter.dart';
 import '../../domain/use_cases/clear_all_requests_use_case.dart';
@@ -88,8 +89,43 @@ class RequestHomeController extends ChangeNotifier {
     _updateParams(_params.copyWith(methods: methods));
   }
 
-  /// Shows every method again.
-  void clearMethods() => _updateParams(_params.copyWith(methods: const {}));
+  /// Shows every method and GraphQL operation type again.
+  void clearMethods() => _updateParams(
+    _params.copyWith(methods: const {}, graphqlTypes: const {}),
+  );
+
+  /// Adds the GraphQL operation [type] to the filter, or removes it.
+  void toggleGraphqlType(String type) {
+    final types = {..._params.graphqlTypes};
+    if (!types.remove(type)) types.add(type);
+    _updateParams(_params.copyWith(graphqlTypes: types));
+  }
+
+  /// Shows every request, only plain HTTP ones, or only GraphQL ones. Plain
+  /// HTTP drops the GraphQL-only filters, which would hide everything.
+  void setKind(RequestKindFilter kind) => _updateParams(
+    kind == RequestKindFilter.http
+        ? _params.copyWith(
+            kind: kind,
+            graphqlErrorsOnly: false,
+            graphqlTypes: const {},
+          )
+        : _params.copyWith(kind: kind),
+  );
+
+  /// Shows only GraphQL requests with errors, or every request again.
+  void setGraphqlErrorsOnly(bool only) =>
+      _updateParams(_params.copyWith(graphqlErrorsOnly: only));
+
+  bool _seenGraphql = false;
+
+  /// Whether a GraphQL request has been listed since the inspector opened;
+  /// the GraphQL filters show from then on.
+  bool get hasGraphql =>
+      _seenGraphql ||
+      _params.kind != RequestKindFilter.all ||
+      _params.graphqlErrorsOnly ||
+      _params.graphqlTypes.isNotEmpty;
 
   /// Shows only simulated requests, or every request again.
   void setSimulatedOnly(bool simulatedOnly) => _updateParams(
@@ -151,6 +187,7 @@ class RequestHomeController extends ChangeNotifier {
     _subscription = _watchRequests(_params).listen(
       (requests) {
         _requests = requests;
+        _seenGraphql = _seenGraphql || requests.any((r) => r.graphql != null);
         _loading = false;
         notifyListeners();
         if (!firstResult.isCompleted) firstResult.complete();

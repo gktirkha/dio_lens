@@ -32,11 +32,17 @@ class RequestBannerPresenter {
     RequestDetailEntity request, {
     required Duration duration,
     DioLensNotificationPosition position = DioLensNotificationPosition.top,
+    bool graphqlErrorsAreFailures = true,
   }) {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback(
-        (_) => show(request, duration: duration, position: position),
+        (_) => show(
+          request,
+          duration: duration,
+          position: position,
+          graphqlErrorsAreFailures: graphqlErrorsAreFailures,
+        ),
       );
       return;
     }
@@ -58,6 +64,7 @@ class RequestBannerPresenter {
           controller: _themeController,
           child: RequestFinishedBanner(
             request: request,
+            graphqlErrorsAreFailures: graphqlErrorsAreFailures,
             onView: () {
               dismiss();
               _onView(request.id);

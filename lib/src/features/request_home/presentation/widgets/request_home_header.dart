@@ -19,6 +19,8 @@ class RequestHomeHeader extends StatelessWidget {
     required this.selectedMethods,
     required this.onMethodToggled,
     required this.onMethodsCleared,
+    this.selectedGraphqlTypes = const {},
+    this.onGraphqlTypeToggled,
     this.onOpenSettings,
     this.onExport,
     this.onClearAll,
@@ -54,8 +56,15 @@ class RequestHomeHeader extends StatelessWidget {
   /// Called when a method is picked or unpicked.
   final ValueChanged<String> onMethodToggled;
 
-  /// Clears the method filter.
+  /// Clears the method and GraphQL operation filters.
   final VoidCallback onMethodsCleared;
+
+  /// GraphQL operation types currently filtered on.
+  final Set<String> selectedGraphqlTypes;
+
+  /// Picks or unpicks a GraphQL operation type; null hides the GraphQL part
+  /// of the filter menu (no GraphQL requests seen).
+  final ValueChanged<String>? onGraphqlTypeToggled;
 
   /// Opens the settings sheet.
   final VoidCallback? onOpenSettings;
@@ -127,6 +136,8 @@ class RequestHomeHeader extends StatelessWidget {
                   selected: selectedMethods,
                   onToggled: onMethodToggled,
                   onCleared: onMethodsCleared,
+                  graphqlSelected: selectedGraphqlTypes,
+                  onGraphqlToggled: onGraphqlTypeToggled,
                 ),
                 DioLensOverflowMenu(
                   onOpenSettings: onOpenSettings,
@@ -184,11 +195,17 @@ class _MethodFilterMenu extends StatelessWidget {
     required this.selected,
     required this.onToggled,
     required this.onCleared,
+    this.graphqlSelected = const {},
+    this.onGraphqlToggled,
   });
 
   final Set<String> selected;
   final ValueChanged<String> onToggled;
   final VoidCallback onCleared;
+  final Set<String> graphqlSelected;
+  final ValueChanged<String>? onGraphqlToggled;
+
+  static const _graphqlTypes = ['query', 'mutation'];
 
   @override
   Widget build(BuildContext context) {
@@ -225,12 +242,47 @@ class _MethodFilterMenu extends StatelessWidget {
               ),
             ),
           ),
-        if (selected.isNotEmpty) ...[
+        if (onGraphqlToggled case final toggle?) ...[
+          const DioLensMenuDivider(),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 4),
+            child: Text(
+              'GRAPHQL OPERATION',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.55,
+                color: theme.textFaint,
+              ),
+            ),
+          ),
+          for (final type in _graphqlTypes)
+            MenuItemButton(
+              closeOnActivate: false,
+              style: dioLensMenuItemStyle(context),
+              onPressed: () => toggle(type),
+              trailingIcon: graphqlSelected.contains(type)
+                  ? Icon(Icons.check_rounded, size: 16, color: theme.accent)
+                  : const SizedBox(width: 16),
+              child: SizedBox(
+                width: 140,
+                child: Text(
+                  type,
+                  style: theme.monoTextStyle.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: theme.graphql,
+                  ),
+                ),
+              ),
+            ),
+        ],
+        if (selected.isNotEmpty || graphqlSelected.isNotEmpty) ...[
           const DioLensMenuDivider(),
           MenuItemButton(
             style: dioLensMenuItemStyle(context),
             onPressed: onCleared,
-            child: const Text('Clear method filter'),
+            child: const Text('Clear filter'),
           ),
         ],
       ],
@@ -238,7 +290,7 @@ class _MethodFilterMenu extends StatelessWidget {
         icon: Icons.tune_rounded,
         tooltip: 'Filter by method',
         active: controller.isOpen,
-        showDot: selected.isNotEmpty,
+        showDot: selected.isNotEmpty || graphqlSelected.isNotEmpty,
         onPressed: () =>
             controller.isOpen ? controller.close() : controller.open(),
       ),

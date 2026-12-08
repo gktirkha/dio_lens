@@ -141,6 +141,15 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
     return GraphQLResult.read(responseBody, keys: info.keys);
   }
 
+  /// Whether the GraphQL answer counts as failed; see
+  /// `RequestListItemEntity.graphqlFailed`.
+  bool graphqlFailed({bool errorsAreFailures = true}) =>
+      switch (graphqlResult?.status) {
+        GraphQLStatus.invalid => true,
+        GraphQLStatus.error || GraphQLStatus.partial => errorsAreFailures,
+        _ => false,
+      };
+
   /// Equivalent `curl` command, one option per line.
   String get curl {
     final parts = <String>["curl -X $method '$uri'"];

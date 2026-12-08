@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../../core/widgets/dio_lens_confirm_dialog.dart';
 import '../../../settings/domain/enums/dio_lens_delete_confirmation.dart';
+import '../../domain/entities/request_kind_filter.dart';
 import '../../domain/entities/request_list_item_entity.dart';
+import '../widgets/request_kind_bar.dart';
 import '../../../../core/enums/export_format.dart';
 import '../../../../core/widgets/dio_lens_refresh_indicator.dart';
 import '../controllers/request_home_controller.dart';
@@ -175,6 +177,12 @@ class _RequestHomePageState extends State<RequestHomePage> {
               selectedMethods: params.methods,
               onMethodToggled: _controller.toggleMethod,
               onMethodsCleared: _controller.clearMethods,
+              selectedGraphqlTypes: params.graphqlTypes,
+              onGraphqlTypeToggled:
+                  _controller.hasGraphql &&
+                      params.kind != RequestKindFilter.http
+                  ? _controller.toggleGraphqlType
+                  : null,
               onOpenSettings: widget.onOpenSettings,
               onExport: widget.onExport,
               showClearAll: canDelete,
@@ -183,12 +191,23 @@ class _RequestHomePageState extends State<RequestHomePage> {
                   : _confirmClearAll,
               onMinimize: widget.onMinimize,
             ),
+            if (_controller.hasGraphql)
+              RequestKindBar(
+                selected: params.kind,
+                onSelected: _controller.setKind,
+              ),
             StatusFilterBar(
               selected: params.status,
               onSelected: _controller.setStatus,
               simulatedSelected: params.simulatedOnly,
               onSimulatedToggled: widget.simulationsAvailable
                   ? _controller.setSimulatedOnly
+                  : null,
+              graphqlErrorsSelected: params.graphqlErrorsOnly,
+              onGraphqlErrorsToggled:
+                  _controller.hasGraphql &&
+                      params.kind != RequestKindFilter.http
+                  ? _controller.setGraphqlErrorsOnly
                   : null,
             ),
             if (params.simulationRuleId case final ruleId?)

@@ -362,6 +362,30 @@ class _SettingsBody extends StatelessWidget {
           ],
         ),
         SettingsSection(
+          title: 'GraphQL',
+          children: [
+            SettingsRow(
+              title: 'GraphQL errors are failures',
+              description:
+                  'A 2xx answer with an errors list counts as failed in '
+                  'badges, filters and stats',
+              control: DioLensSwitch(
+                value: s.graphqlErrorsAreFailures,
+                semanticLabel: 'GraphQL errors are failures',
+                onChanged: (v) =>
+                    onChanged((s) => s.copyWith(graphqlErrorsAreFailures: v)),
+              ),
+            ),
+            const _SettingsNote(
+              icon: Icons.info_outline_rounded,
+              text:
+                  "Subscriptions run over a WebSocket, not Dio, so they don't "
+                  'appear here. Queries and mutations sent over GET, POST or '
+                  'QUERY do.',
+            ),
+          ],
+        ),
+        SettingsSection(
           title: 'Entry point',
           children: [
             SettingsRow(
@@ -606,6 +630,39 @@ class _SettingsBody extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// A muted line of help under a section's rows.
+class _SettingsNote extends StatelessWidget {
+  const _SettingsNote({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(2, 8, 2, 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 15, color: theme.textFaint),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: theme.textFaint,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

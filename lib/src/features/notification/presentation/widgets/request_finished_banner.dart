@@ -6,6 +6,8 @@ import '../../../../core/widgets/method_chip.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../request_detail/domain/entities/request_detail_entity.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
+import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 
 /// Card announcing that a request finished: method, status, path and host, with
@@ -15,12 +17,17 @@ class RequestFinishedBanner extends StatelessWidget {
   const RequestFinishedBanner({
     super.key,
     required this.request,
+    this.graphqlErrorsAreFailures = true,
     this.onView,
     this.onDismiss,
   });
 
   /// The finished request.
   final RequestDetailEntity request;
+
+  /// The `graphqlErrorsAreFailures` setting: whether GraphQL errors color the
+  /// banner as a failure.
+  final bool graphqlErrorsAreFailures;
 
   /// Opens the request's detail page.
   final VoidCallback? onView;
@@ -31,7 +38,18 @@ class RequestFinishedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
+    final graphqlStatus = request.graphqlResult?.status;
+    final graphqlBad =
+        graphqlStatus == GraphQLStatus.invalid ||
+        (graphqlErrorsAreFailures && graphqlStatus == GraphQLStatus.error);
+    final graphqlWarn =
+        graphqlErrorsAreFailures && graphqlStatus == GraphQLStatus.partial;
     final (fg, bg, icon) = switch (request.statusClass) {
+      _ when graphqlBad => (
+        theme.danger,
+        theme.dangerBackground,
+        Icons.warning_amber_rounded,
+      ),
       RequestStatusClass.clientError => (
         theme.warning,
         theme.warningBackground,
@@ -40,6 +58,11 @@ class RequestFinishedBanner extends StatelessWidget {
       RequestStatusClass.serverError || RequestStatusClass.error => (
         theme.danger,
         theme.dangerBackground,
+        Icons.warning_amber_rounded,
+      ),
+      _ when graphqlWarn => (
+        theme.warning,
+        theme.warningBackground,
         Icons.warning_amber_rounded,
       ),
       _ => (theme.success, theme.successBackground, Icons.check_rounded),
@@ -82,6 +105,13 @@ class RequestFinishedBanner extends StatelessWidget {
                         statusClass: request.statusClass,
                         statusCode: request.statusCode,
                       ),
+                      if (request.graphql != null) ...[
+                        const SizedBox(width: 6),
+                        GraphQLTag(
+                          status: graphqlStatus,
+                          errorCount: request.graphqlResult?.errors.length ?? 0,
+                        ),
+                      ],
                       if (request.simulation case final simulation?) ...[
                         const SizedBox(width: 6),
                         SimulationTag(ruleName: simulation.ruleName),
@@ -89,21 +119,30 @@ class RequestFinishedBanner extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    request.path,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textDirection: LtrContent.direction,
-                    textAlign: LtrContent.align(context),
-                    style: theme.monoTextStyle.copyWith(
+                  if (request.graphql case final graphql?)
+                    GraphQLOperationText(
+                      info: graphql,
                       fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: theme.text,
+                      textAlign: LtrContent.align(context),
+                    )
+                  else
+                    Text(
+                      request.path,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: LtrContent.direction,
+                      textAlign: LtrContent.align(context),
+                      style: theme.monoTextStyle.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: theme.text,
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 1),
                   Text(
-                    request.host,
+                    request.graphql == null
+                        ? request.host
+                        : '${request.host}${request.path}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textDirection: LtrContent.direction,

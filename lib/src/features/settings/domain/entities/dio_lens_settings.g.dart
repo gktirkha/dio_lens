@@ -67,6 +67,8 @@ _DioLensSettings _$DioLensSettingsFromJson(Map<String, dynamic> json) =>
       themeMode:
           $enumDecodeNullable(_$ThemeModeEnumMap, json['theme_mode']) ??
           ThemeMode.dark,
+      graphqlErrorsAreFailures:
+          json['graphql_errors_are_failures'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$DioLensSettingsToJson(
@@ -92,6 +94,7 @@ Map<String, dynamic> _$DioLensSettingsToJson(
   'suggested_response_headers': instance.suggestedResponseHeaders,
   'suggested_request_headers': instance.suggestedRequestHeaders,
   'theme_mode': _$ThemeModeEnumMap[instance.themeMode]!,
+  'graphql_errors_are_failures': instance.graphqlErrorsAreFailures,
 };
 
 const _$DioLensRetentionEnumMap = {

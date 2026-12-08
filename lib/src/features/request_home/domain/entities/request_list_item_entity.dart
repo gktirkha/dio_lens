@@ -71,6 +71,9 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
     /// The GraphQL outcome of the response; null for other requests, while
     /// pending, after a failure without a response, or when unknown.
     @JsonKey(name: 'graphql_status') GraphQLStatus? graphqlStatus,
+
+    /// Errors in the GraphQL response.
+    @JsonKey(name: 'graphql_error_count') @Default(0) int graphqlErrorCount,
   }) = _RequestListItemEntity;
 
   /// Reads a row stored by `toJson`.
@@ -112,6 +115,16 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
       null => statusClass == RequestStatusClass.success,
     },
   };
+
+  /// Whether the GraphQL answer counts as failed: a body that is not GraphQL
+  /// always does; errors do when [errorsAreFailures] (the
+  /// `graphqlErrorsAreFailures` setting).
+  bool graphqlFailed({bool errorsAreFailures = true}) =>
+      switch (graphqlStatus) {
+        GraphQLStatus.invalid => true,
+        GraphQLStatus.error || GraphQLStatus.partial => errorsAreFailures,
+        _ => false,
+      };
 
   static const Set<RequestStatusClass> _failingClasses = {
     RequestStatusClass.clientError,

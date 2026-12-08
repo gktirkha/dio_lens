@@ -160,6 +160,13 @@ abstract class DioLensSettings with _$DioLensSettings {
 
     /// Theme of the Dio Lens UI: light, dark or system.
     @JsonKey(name: 'theme_mode') @Default(ThemeMode.dark) ThemeMode themeMode,
+
+    /// Whether a GraphQL answer with errors (partial data, or errors and no
+    /// data) counts as a failed request in badges, filters and stats, even
+    /// with a 2xx status. A body that is not GraphQL always counts as failed.
+    @JsonKey(name: 'graphql_errors_are_failures')
+    @Default(true)
+    bool graphqlErrorsAreFailures,
   }) = _DioLensSettings;
 
   /// Reads settings stored by `toJson`.
