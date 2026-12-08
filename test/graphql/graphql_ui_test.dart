@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dio_lens/dio_lens.dart';
 import 'package:dio_lens/src/core/enums/request_state.dart';
 import 'package:dio_lens/src/features/graphql/domain/entities/graphql_info_entity.dart';
 import 'package:dio_lens/src/features/graphql/domain/utils/graphql_document.dart';
@@ -9,10 +10,9 @@ import 'package:dio_lens/src/features/request_detail/presentation/widgets/reques
 import 'package:dio_lens/src/features/request_detail/presentation/widgets/response_tab.dart';
 import 'package:dio_lens/src/features/request_home/data/mappers/request_list_item_mapper.dart';
 import 'package:dio_lens/src/features/request_home/domain/entities/request_filter_params.dart';
-import 'package:dio_lens/src/features/request_home/domain/entities/request_kind_filter.dart';
+
 import 'package:dio_lens/src/features/request_home/presentation/widgets/request_kind_bar.dart';
 import 'package:dio_lens/src/features/request_home/presentation/widgets/request_list_tile.dart';
-import 'package:dio_lens/src/features/settings/domain/entities/dio_lens_settings.dart';
 import 'package:dio_lens/src/theme/dio_lens_theme_scope.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -161,32 +161,32 @@ void main() {
     });
 
     test('All / HTTP / GQL', () {
-      List<Object> shown(RequestKindFilter kind) => [
+      List<Object> shown(DioLensRequestKind kind) => [
         partial,
         ok,
         rest,
       ].where(RequestFilterParams(kind: kind).matches).toList();
-      expect(shown(RequestKindFilter.all), [partial, ok, rest]);
-      expect(shown(RequestKindFilter.http), [rest]);
-      expect(shown(RequestKindFilter.graphql), [partial, ok]);
+      expect(shown(DioLensRequestKind.all), [partial, ok, rest]);
+      expect(shown(DioLensRequestKind.http), [rest]);
+      expect(shown(DioLensRequestKind.graphql), [partial, ok]);
       expect(
-        const RequestFilterParams(kind: RequestKindFilter.http).isEmpty,
+        const RequestFilterParams(kind: DioLensRequestKind.http).isEmpty,
         isFalse,
       );
     });
 
     testWidgets('kind bar picks a segment', (t) async {
-      RequestKindFilter? picked;
+      DioLensRequestKind? picked;
       await pump(
         t,
         RequestKindBar(
-          selected: RequestKindFilter.all,
+          selected: DioLensRequestKind.all,
           onSelected: (k) => picked = k,
         ),
       );
       expect(find.text('HTTP'), findsOneWidget);
       await t.tap(find.text('GQL'));
-      expect(picked, RequestKindFilter.graphql);
+      expect(picked, DioLensRequestKind.graphql);
     });
 
     test('operation type', () {

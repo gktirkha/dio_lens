@@ -202,6 +202,24 @@ DioLens.init(
 | `deleteConfirmation`   | `{all}`                                              | Deletes that ask first: `single` (one request), `all` (Clear all), both or neither.   |
 | `themeMode`            | `dark`                                               | Dio Lens theme: light, dark or system.                                                |
 
+`requestKinds` is set in code only and is never stored. It lists the tabs of
+the All / HTTP / GQL switch, in the order you give them, and the first one is
+picked when the inspector opens. With a single kind the switch is hidden and
+the list only ever shows that kind:
+
+```dart
+settings: const DioLensSettings(
+  // GQL first, All last.
+  requestKinds: {
+    DioLensRequestKind.graphql,
+    DioLensRequestKind.http,
+    DioLensRequestKind.all,
+  },
+  // Or only GraphQL requests, with no switch:
+  // requestKinds: {DioLensRequestKind.graphql},
+),
+```
+
 Read and change settings from code:
 
 ```dart

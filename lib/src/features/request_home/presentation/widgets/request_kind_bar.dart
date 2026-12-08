@@ -1,23 +1,28 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../theme/dio_lens_theme.dart';
-import '../../domain/entities/request_kind_filter.dart';
+import '../../../settings/domain/entities/dio_lens_settings.dart';
+import '../../../settings/domain/enums/dio_lens_request_kind.dart';
 
 /// All / HTTP / GQL switch above the status chips, shown once GraphQL
-/// requests have been captured.
+/// requests have been captured and more than one tab is configured.
 class RequestKindBar extends StatelessWidget {
   /// Creates the switch.
   const RequestKindBar({
     super.key,
+    this.kinds = DioLensSettings.defaultRequestKinds,
     required this.selected,
     required this.onSelected,
   });
 
+  /// The segments, in order.
+  final Iterable<DioLensRequestKind> kinds;
+
   /// The picked segment.
-  final RequestKindFilter selected;
+  final DioLensRequestKind selected;
 
   /// Called when a segment is picked.
-  final ValueChanged<RequestKindFilter> onSelected;
+  final ValueChanged<DioLensRequestKind> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -34,21 +39,21 @@ class RequestKindBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            for (final kind in RequestKindFilter.values)
+            for (final kind in kinds)
               Expanded(
                 child: Semantics(
                   button: true,
                   selected: kind == selected,
                   label: switch (kind) {
-                    RequestKindFilter.all => 'All requests',
-                    RequestKindFilter.http => 'HTTP requests',
-                    RequestKindFilter.graphql => 'GraphQL requests',
+                    DioLensRequestKind.all => 'All requests',
+                    DioLensRequestKind.http => 'HTTP requests',
+                    DioLensRequestKind.graphql => 'GraphQL requests',
                   },
                   excludeSemantics: true,
                   child: _Segment(
                     label: kind.label,
                     selected: kind == selected,
-                    color: kind == RequestKindFilter.graphql
+                    color: kind == DioLensRequestKind.graphql
                         ? theme.graphql
                         : null,
                     onTap: () => onSelected(kind),

@@ -17,7 +17,7 @@ mixin _$RequestFilterParams {
 
 /// Status filter.
  RequestStatusFilter get status;/// All, plain HTTP, or GraphQL requests.
- RequestKindFilter get kind;/// Upper-case methods to show; empty shows every method.
+ DioLensRequestKind get kind;/// Upper-case methods to show; empty shows every method.
  Set<String> get methods;/// Text matched against method, host, path and query; empty matches
 /// everything.
  String get search;/// Shows only simulated requests.
@@ -62,7 +62,7 @@ abstract mixin class $RequestFilterParamsCopyWith<$Res>  {
   factory $RequestFilterParamsCopyWith(RequestFilterParams value, $Res Function(RequestFilterParams) _then) = _$RequestFilterParamsCopyWithImpl;
 @useResult
 $Res call({
- RequestStatusFilter status, RequestKindFilter kind, Set<String> methods, String search, bool simulatedOnly, String? simulationRuleId, bool graphqlErrorsOnly, Set<String> graphqlTypes
+ RequestStatusFilter status, DioLensRequestKind kind, Set<String> methods, String search, bool simulatedOnly, String? simulationRuleId, bool graphqlErrorsOnly, Set<String> graphqlTypes
 });
 
 
@@ -83,7 +83,7 @@ class _$RequestFilterParamsCopyWithImpl<$Res>
   return _then(RequestFilterParams(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as RequestStatusFilter,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
-as RequestKindFilter,methods: null == methods ? _self.methods : methods // ignore: cast_nullable_to_non_nullable
+as DioLensRequestKind,methods: null == methods ? _self.methods : methods // ignore: cast_nullable_to_non_nullable
 as Set<String>,search: null == search ? _self.search : search // ignore: cast_nullable_to_non_nullable
 as String,simulatedOnly: null == simulatedOnly ? _self.simulatedOnly : simulatedOnly // ignore: cast_nullable_to_non_nullable
 as bool,simulationRuleId: freezed == simulationRuleId ? _self.simulationRuleId : simulationRuleId // ignore: cast_nullable_to_non_nullable
@@ -174,7 +174,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( RequestStatusFilter status,  RequestKindFilter kind,  Set<String> methods,  String search,  bool simulatedOnly,  String? simulationRuleId,  bool graphqlErrorsOnly,  Set<String> graphqlTypes)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( RequestStatusFilter status,  DioLensRequestKind kind,  Set<String> methods,  String search,  bool simulatedOnly,  String? simulationRuleId,  bool graphqlErrorsOnly,  Set<String> graphqlTypes)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RequestFilterParams() when $default != null:
 return $default(_that.status,_that.kind,_that.methods,_that.search,_that.simulatedOnly,_that.simulationRuleId,_that.graphqlErrorsOnly,_that.graphqlTypes);case _:
@@ -195,7 +195,7 @@ return $default(_that.status,_that.kind,_that.methods,_that.search,_that.simulat
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( RequestStatusFilter status,  RequestKindFilter kind,  Set<String> methods,  String search,  bool simulatedOnly,  String? simulationRuleId,  bool graphqlErrorsOnly,  Set<String> graphqlTypes)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( RequestStatusFilter status,  DioLensRequestKind kind,  Set<String> methods,  String search,  bool simulatedOnly,  String? simulationRuleId,  bool graphqlErrorsOnly,  Set<String> graphqlTypes)  $default,) {final _that = this;
 switch (_that) {
 case _RequestFilterParams():
 return $default(_that.status,_that.kind,_that.methods,_that.search,_that.simulatedOnly,_that.simulationRuleId,_that.graphqlErrorsOnly,_that.graphqlTypes);case _:
@@ -215,7 +215,7 @@ return $default(_that.status,_that.kind,_that.methods,_that.search,_that.simulat
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( RequestStatusFilter status,  RequestKindFilter kind,  Set<String> methods,  String search,  bool simulatedOnly,  String? simulationRuleId,  bool graphqlErrorsOnly,  Set<String> graphqlTypes)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( RequestStatusFilter status,  DioLensRequestKind kind,  Set<String> methods,  String search,  bool simulatedOnly,  String? simulationRuleId,  bool graphqlErrorsOnly,  Set<String> graphqlTypes)?  $default,) {final _that = this;
 switch (_that) {
 case _RequestFilterParams() when $default != null:
 return $default(_that.status,_that.kind,_that.methods,_that.search,_that.simulatedOnly,_that.simulationRuleId,_that.graphqlErrorsOnly,_that.graphqlTypes);case _:
@@ -230,13 +230,13 @@ return $default(_that.status,_that.kind,_that.methods,_that.search,_that.simulat
 
 
 class _RequestFilterParams extends RequestFilterParams {
-  const _RequestFilterParams({this.status = RequestStatusFilter.all, this.kind = RequestKindFilter.all,  Set<String> methods = const <String>{}, this.search = '', this.simulatedOnly = false, this.simulationRuleId, this.graphqlErrorsOnly = false,  Set<String> graphqlTypes = const <String>{}}): _methods = methods,_graphqlTypes = graphqlTypes,super._();
+  const _RequestFilterParams({this.status = RequestStatusFilter.all, this.kind = DioLensRequestKind.all,  Set<String> methods = const <String>{}, this.search = '', this.simulatedOnly = false, this.simulationRuleId, this.graphqlErrorsOnly = false,  Set<String> graphqlTypes = const <String>{}}): _methods = methods,_graphqlTypes = graphqlTypes,super._();
   
 
 /// Status filter.
 @override@JsonKey() final  RequestStatusFilter status;
 /// All, plain HTTP, or GraphQL requests.
-@override@JsonKey() final  RequestKindFilter kind;
+@override@JsonKey() final  DioLensRequestKind kind;
 /// Upper-case methods to show; empty shows every method.
  final  Set<String> _methods;
 /// Upper-case methods to show; empty shows every method.
@@ -300,7 +300,7 @@ abstract mixin class _$RequestFilterParamsCopyWith<$Res> implements $RequestFilt
   factory _$RequestFilterParamsCopyWith(_RequestFilterParams value, $Res Function(_RequestFilterParams) _then) = __$RequestFilterParamsCopyWithImpl;
 @override @useResult
 $Res call({
- RequestStatusFilter status, RequestKindFilter kind, Set<String> methods, String search, bool simulatedOnly, String? simulationRuleId, bool graphqlErrorsOnly, Set<String> graphqlTypes
+ RequestStatusFilter status, DioLensRequestKind kind, Set<String> methods, String search, bool simulatedOnly, String? simulationRuleId, bool graphqlErrorsOnly, Set<String> graphqlTypes
 });
 
 
@@ -321,7 +321,7 @@ class __$RequestFilterParamsCopyWithImpl<$Res>
   return _then(_RequestFilterParams(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as RequestStatusFilter,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
-as RequestKindFilter,methods: null == methods ? _self._methods : methods // ignore: cast_nullable_to_non_nullable
+as DioLensRequestKind,methods: null == methods ? _self._methods : methods // ignore: cast_nullable_to_non_nullable
 as Set<String>,search: null == search ? _self.search : search // ignore: cast_nullable_to_non_nullable
 as String,simulatedOnly: null == simulatedOnly ? _self.simulatedOnly : simulatedOnly // ignore: cast_nullable_to_non_nullable
 as bool,simulationRuleId: freezed == simulationRuleId ? _self.simulationRuleId : simulationRuleId // ignore: cast_nullable_to_non_nullable

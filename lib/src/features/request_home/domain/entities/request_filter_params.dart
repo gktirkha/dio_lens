@@ -1,6 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import 'request_kind_filter.dart';
+import '../../../settings/domain/enums/dio_lens_request_kind.dart';
 import 'request_list_item_entity.dart';
 import 'request_status_filter.dart';
 
@@ -17,7 +17,7 @@ abstract class RequestFilterParams with _$RequestFilterParams {
     @Default(RequestStatusFilter.all) RequestStatusFilter status,
 
     /// All, plain HTTP, or GraphQL requests.
-    @Default(RequestKindFilter.all) RequestKindFilter kind,
+    @Default(DioLensRequestKind.all) DioLensRequestKind kind,
 
     /// Upper-case methods to show; empty shows every method.
     @Default(<String>{}) Set<String> methods,
@@ -47,7 +47,7 @@ abstract class RequestFilterParams with _$RequestFilterParams {
   /// Whether nothing is filtered.
   bool get isEmpty =>
       status == RequestStatusFilter.all &&
-      kind == RequestKindFilter.all &&
+      kind == DioLensRequestKind.all &&
       methods.isEmpty &&
       search.isEmpty &&
       !simulatedOnly &&

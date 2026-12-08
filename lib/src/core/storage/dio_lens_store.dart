@@ -228,6 +228,7 @@ class DioLensStore {
     settings = settings.copyWith(
       allowDelete: initial.allowDelete,
       allowSimulation: initial.allowSimulation,
+      requestKinds: initial.requestKinds,
     );
     if (!initial.isRedactionLocked) return settings;
     return settings.copyWith(

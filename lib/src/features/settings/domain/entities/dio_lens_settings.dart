@@ -6,6 +6,7 @@ import '../enums/dio_lens_bubble_position.dart';
 import '../enums/dio_lens_delete_confirmation.dart';
 import '../enums/dio_lens_notification_position.dart';
 import '../enums/dio_lens_redaction_target.dart';
+import '../enums/dio_lens_request_kind.dart';
 import '../enums/dio_lens_retention.dart';
 
 part 'dio_lens_settings.freezed.dart';
@@ -121,6 +122,17 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensMode.debug)
     DioLensMode allowSimulation,
 
+    /// Code only: the tabs of the request list's All / HTTP / GQL switch, in
+    /// the order given. The first is picked when the inspector opens. With a
+    /// single kind the switch is hidden and the list always shows that kind:
+    /// `{DioLensRequestKind.graphql}` lists only GraphQL requests. An empty
+    /// set counts as `{DioLensRequestKind.all}`. Never
+    /// stored, and stored settings, the settings sheet and
+    /// `DioLens.updateSettings` can't change it.
+    @JsonKey(includeFromJson: false, includeToJson: false)
+    @Default(DioLensSettings.defaultRequestKinds)
+    Set<DioLensRequestKind> requestKinds,
+
     /// The kinds of delete that ask first: deleting one request, clearing
     /// all of them, both or neither. Clearing all asks by default.
     @JsonKey(name: 'delete_confirmation')
@@ -172,6 +184,13 @@ abstract class DioLensSettings with _$DioLensSettings {
   /// Reads settings stored by `toJson`.
   factory DioLensSettings.fromJson(Map<String, dynamic> json) =>
       _$DioLensSettingsFromJson(json);
+
+  /// Every request list tab, All first; the default of [requestKinds].
+  static const Set<DioLensRequestKind> defaultRequestKinds = {
+    DioLensRequestKind.all,
+    DioLensRequestKind.http,
+    DioLensRequestKind.graphql,
+  };
 
   /// Every redaction target; the default.
   static const Set<DioLensRedactionTarget> allRedactionTargets = {

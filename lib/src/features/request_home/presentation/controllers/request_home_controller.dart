@@ -7,7 +7,7 @@ import '../../../../core/utils/debouncer.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/use_cases/watch_settings_use_case.dart';
 import '../../domain/entities/request_filter_params.dart';
-import '../../domain/entities/request_kind_filter.dart';
+import '../../../settings/domain/enums/dio_lens_request_kind.dart';
 import '../../domain/entities/request_list_item_entity.dart';
 import '../../domain/entities/request_status_filter.dart';
 import '../../domain/use_cases/clear_all_requests_use_case.dart';
@@ -69,14 +69,42 @@ class RequestHomeController extends ChangeNotifier {
     if (!_started) {
       _started = true;
       _removeExpiredRequests(unit);
+      // Settings first, so the first tab is picked before the list is read
+      // when they are already loaded.
+      _settingsSubscription = _watchSettings(unit).listen(_applySettings);
       _subscribe();
-      _settingsSubscription = _watchSettings(unit).listen((settings) {
-        if (settings == _settings) return;
-        _settings = settings;
-        notifyListeners();
-      });
     }
   }
+
+  bool _kindPicked = false;
+
+  void _applySettings(DioLensSettings settings) {
+    final changed = settings != _settings;
+    _settings = settings;
+    final pickFirst = !_kindPicked || !kinds.contains(_params.kind);
+    if (!changed && !pickFirst) return;
+    if (pickFirst) {
+      _kindPicked = true;
+      final kind = kinds.first;
+      if (kind != _params.kind) {
+        _updateParams(_paramsForKind(kind));
+        return;
+      }
+    }
+    notifyListeners();
+  }
+
+  /// The All / HTTP / GQL tabs, in the order the settings give them.
+  List<DioLensRequestKind> get kinds => _settings.requestKinds.isEmpty
+      ? const [DioLensRequestKind.all]
+      : _settings.requestKinds.toList();
+
+  /// The tab picked when the inspector opens: the first one.
+  DioLensRequestKind get defaultKind => kinds.first;
+
+  /// Whether the list is narrowed beyond the default tab.
+  bool get isFiltered =>
+      _params != RequestFilterParams.none.copyWith(kind: defaultKind);
 
   /// Shows only requests of [status].
   void setStatus(RequestStatusFilter status) =>
@@ -103,15 +131,16 @@ class RequestHomeController extends ChangeNotifier {
 
   /// Shows every request, only plain HTTP ones, or only GraphQL ones. Plain
   /// HTTP drops the GraphQL-only filters, which would hide everything.
-  void setKind(RequestKindFilter kind) => _updateParams(
-    kind == RequestKindFilter.http
-        ? _params.copyWith(
-            kind: kind,
-            graphqlErrorsOnly: false,
-            graphqlTypes: const {},
-          )
-        : _params.copyWith(kind: kind),
-  );
+  void setKind(DioLensRequestKind kind) => _updateParams(_paramsForKind(kind));
+
+  RequestFilterParams _paramsForKind(DioLensRequestKind kind) =>
+      kind == DioLensRequestKind.http
+      ? _params.copyWith(
+          kind: kind,
+          graphqlErrorsOnly: false,
+          graphqlTypes: const {},
+        )
+      : _params.copyWith(kind: kind);
 
   /// Shows only GraphQL requests with errors, or every request again.
   void setGraphqlErrorsOnly(bool only) =>
@@ -123,7 +152,8 @@ class RequestHomeController extends ChangeNotifier {
   /// the GraphQL filters show from then on.
   bool get hasGraphql =>
       _seenGraphql ||
-      _params.kind != RequestKindFilter.all ||
+      _params.kind == DioLensRequestKind.graphql ||
+      _params.kind != defaultKind ||
       _params.graphqlErrorsOnly ||
       _params.graphqlTypes.isNotEmpty;
 
