@@ -170,8 +170,8 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensSettings.defaultSuggestedRequestHeaders)
     List<String> suggestedRequestHeaders,
 
-    /// Theme of the Dio Lens UI: light, dark or system.
-    @JsonKey(name: 'theme_mode') @Default(ThemeMode.dark) ThemeMode themeMode,
+    /// Theme of the Dio Lens UI: light, dark or system (follows the device).
+    @JsonKey(name: 'theme_mode') @Default(ThemeMode.system) ThemeMode themeMode,
 
     /// Whether a GraphQL answer with errors (partial data, or errors and no
     /// data) counts as a failed request in badges, filters and stats, even

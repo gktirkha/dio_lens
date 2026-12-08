@@ -16,7 +16,7 @@ void main() {
     expect(s.showBubble, isTrue);
     expect(s.bubblePosition, DioLensBubblePosition.bottomEnd);
     expect(s.redactionTargets, DioLensSettings.allRedactionTargets);
-    expect(s.themeMode, ThemeMode.dark);
+    expect(s.themeMode, ThemeMode.system);
     expect(s.deleteConfirmation, {DioLensDeleteConfirmation.all});
     expect(s.isDeleteAllowed, isTrue);
   });
@@ -29,7 +29,7 @@ void main() {
       notificationPosition: DioLensNotificationPosition.center,
       bubblePosition: DioLensBubblePosition.topStart,
       redactedHeaders: ['x-trace'],
-      themeMode: ThemeMode.system,
+      themeMode: ThemeMode.dark,
     );
     final back = DioLensSettings.fromJson(
       jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>,

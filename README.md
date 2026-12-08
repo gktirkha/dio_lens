@@ -200,7 +200,7 @@ DioLens.init(
 | `redactedHeaders`      | `authorization`, `cookie`, `set-cookie`, `x-api-key` | Header names to mask, case-insensitive.                                               |
 | `redactedQueryParams`  | `token`, `apikey`, `password`                        | Query parameter names to mask, case-insensitive.                                      |
 | `deleteConfirmation`   | `{all}`                                              | Deletes that ask first: `single` (one request), `all` (Clear all), both or neither.   |
-| `themeMode`            | `dark`                                               | Dio Lens theme: light, dark or system.                                                |
+| `themeMode`            | `system`                                             | Dio Lens theme: light, dark or system (follows the device).                           |
 
 `requestKinds` is set in code only and is never stored. It lists the tabs of
 the All / HTTP / GQL switch, in the order you give them, and the first one is

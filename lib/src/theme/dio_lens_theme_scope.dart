@@ -15,7 +15,7 @@ class DioLensThemeScope extends StatelessWidget {
   const DioLensThemeScope({
     super.key,
     this.controller,
-    this.mode = ThemeMode.dark,
+    this.mode = ThemeMode.system,
     this.page = false,
     required this.child,
   });
@@ -43,7 +43,7 @@ class DioLensThemeScope extends StatelessWidget {
   /// The mode of the nearest scope.
   static ThemeMode modeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_ModeScope>()?.mode ??
-      ThemeMode.dark;
+      ThemeMode.system;
 
   @override
   Widget build(BuildContext context) {

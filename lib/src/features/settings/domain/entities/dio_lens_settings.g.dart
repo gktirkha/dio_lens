@@ -66,7 +66,7 @@ _DioLensSettings _$DioLensSettingsFromJson(Map<String, dynamic> json) =>
           DioLensSettings.defaultSuggestedRequestHeaders,
       themeMode:
           $enumDecodeNullable(_$ThemeModeEnumMap, json['theme_mode']) ??
-          ThemeMode.dark,
+          ThemeMode.system,
       graphqlErrorsAreFailures:
           json['graphql_errors_are_failures'] as bool? ?? true,
     );
