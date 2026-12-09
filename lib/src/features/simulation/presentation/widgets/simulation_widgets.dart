@@ -98,12 +98,14 @@ class SimulationFieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(top: 14, bottom: 8),
       child: Row(
         children: [
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: theme.textMuted,
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: theme.textMuted,
+              ),
             ),
           ),
           if (trailing case final trailing?) ...[
@@ -521,14 +523,16 @@ class SimulationOverviewBox extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                rule.name,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: theme.text,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: theme.textFaint,
+                              Flexible(
+                                child: Text(
+                                  rule.name,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: theme.text,
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: theme.textFaint,
+                                  ),
                                 ),
                               ),
                               Icon(

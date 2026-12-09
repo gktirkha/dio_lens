@@ -90,73 +90,29 @@ class RequestDetailHeader extends StatelessWidget {
               const SizedBox(width: 4),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.only(top: 9),
+                  // Wraps: method, status, GraphQL and simulation tags don't
+                  // fit one line next to the actions on a phone.
+                  child: Wrap(
+                    spacing: 7,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Row(
-                        children: [
-                          MethodChip(method: request.method),
-                          const SizedBox(width: 7),
-                          StatusBadge.fromState(
-                            state: request.state,
-                            statusCode: request.statusCode,
-                          ),
-                          if (request.graphql != null) ...[
-                            const SizedBox(width: 7),
-                            GraphQLTag(
-                              status: request.graphqlResult?.status,
-                              errorCount:
-                                  request.graphqlResult?.errors.length ?? 0,
-                            ),
-                          ],
-                          if (request.simulation case final simulation?) ...[
-                            const SizedBox(width: 7),
-                            SimulationTag(
-                              ruleName: simulation.ruleName,
-                              onTap: onOpenRule,
-                            ),
-                          ],
-                        ],
+                      MethodChip(method: request.method),
+                      StatusBadge.fromState(
+                        state: request.state,
+                        statusCode: request.statusCode,
                       ),
-                      const SizedBox(height: 6),
-                      if (request.graphql case final graphql?)
-                        GraphQLOperationText(
-                          info: graphql,
-                          fontSize: 15,
-                          maxLines: 3,
-                          textAlign: ltrAlign,
-                        )
-                      else
-                        Text(
-                          request.path,
-                          textDirection: LtrContent.direction,
-                          textAlign: ltrAlign,
-                          style: mono.copyWith(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      if (request.graphql != null)
+                        GraphQLTag(
+                          status: request.graphqlResult?.status,
+                          errorCount: request.graphqlResult?.errors.length ?? 0,
                         ),
-                      const SizedBox(height: 3),
-                      Text(
-                        [
-                          // A GraphQL operation took the path's line.
-                          if (request.graphql == null)
-                            request.host
-                          else
-                            '${request.host}${request.path}',
-                          if (query != null && request.graphql == null)
-                            '?${_readable(query)}',
-                        ].join(),
-                        textDirection: LtrContent.direction,
-                        textAlign: ltrAlign,
-                        style: mono.copyWith(
-                          fontSize: 12,
-                          color: theme.textMuted,
+                      if (request.simulation case final simulation?)
+                        SimulationTag(
+                          ruleName: simulation.ruleName,
+                          onTap: onOpenRule,
                         ),
-                        maxLines: 3,
-                        overflow: .ellipsis,
-                      ),
                     ],
                   ),
                 ),
@@ -176,6 +132,50 @@ class RequestDetailHeader extends StatelessWidget {
                 ),
               const DioLensThemeToggleButton(),
             ],
+          ),
+          // The operation (or path) and URL start at the same edge as the
+          // stats below, not after the back button.
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 0, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (request.graphql case final graphql?)
+                  GraphQLOperationText(
+                    info: graphql,
+                    fontSize: 15,
+                    maxLines: 3,
+                    textAlign: ltrAlign,
+                  )
+                else
+                  Text(
+                    request.path,
+                    textDirection: LtrContent.direction,
+                    textAlign: ltrAlign,
+                    style: mono.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                const SizedBox(height: 3),
+                Text(
+                  [
+                    // A GraphQL operation took the path's line.
+                    if (request.graphql == null)
+                      request.host
+                    else
+                      '${request.host}${request.path}',
+                    if (query != null && request.graphql == null)
+                      '?${_readable(query)}',
+                  ].join(),
+                  textDirection: LtrContent.direction,
+                  textAlign: ltrAlign,
+                  style: mono.copyWith(fontSize: 12, color: theme.textMuted),
+                  maxLines: 3,
+                  overflow: .ellipsis,
+                ),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(10, 12, 0, 12),

@@ -343,20 +343,22 @@ class GraphQLDocumentView extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              switch (transport) {
-                GraphQLTransport.url => 'GRAPHQL · FROM URL',
-                GraphQLTransport.multipart => 'GRAPHQL · FROM OPERATIONS',
-                _ => 'GRAPHQL',
-              },
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.33,
-                color: theme.textFaint,
+            Expanded(
+              child: Text(
+                switch (transport) {
+                  GraphQLTransport.url => 'GRAPHQL · FROM URL',
+                  GraphQLTransport.multipart => 'GRAPHQL · FROM OPERATIONS',
+                  _ => 'GRAPHQL',
+                },
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.33,
+                  color: theme.textFaint,
+                ),
               ),
             ),
-            const Spacer(),
             _CopyButton(text: document, label: 'Document'),
           ],
         ),
@@ -499,11 +501,13 @@ class GraphQLErrorsBox extends StatelessWidget {
                       ),
                       if (e.code case final code?) ...[
                         const SizedBox(width: 8),
-                        DioLensTag(
-                          label: code,
-                          foreground: theme.danger,
-                          background: theme.dangerBackground,
-                          fontSize: 10.5,
+                        Flexible(
+                          child: DioLensTag(
+                            label: code,
+                            foreground: theme.danger,
+                            background: theme.dangerBackground,
+                            fontSize: 10.5,
+                          ),
                         ),
                       ],
                     ],

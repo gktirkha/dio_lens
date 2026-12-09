@@ -77,31 +77,44 @@ class RequestListTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    MethodChip(method: item.method),
-                    const SizedBox(width: 8),
-                    StatusBadge(
-                      statusClass: item.statusClass,
-                      statusCode: item.statusCode,
-                    ),
-                    if (item.graphql != null) ...[
-                      const SizedBox(width: 6),
-                      GraphQLTag(
-                        status: item.graphqlStatus,
-                        errorCount: item.graphqlErrorCount,
+                    // Wraps: method, status, GraphQL and simulation tags
+                    // can be wider than a phone.
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          MethodChip(method: item.method),
+                          StatusBadge(
+                            statusClass: item.statusClass,
+                            statusCode: item.statusCode,
+                          ),
+                          if (item.graphql != null)
+                            GraphQLTag(
+                              status: item.graphqlStatus,
+                              errorCount: item.graphqlErrorCount,
+                            ),
+                          if (simulation != null)
+                            SimulationTag(
+                              short: true,
+                              ruleName: simulation.ruleName,
+                            ),
+                        ],
                       ),
-                    ],
-                    if (simulation != null) ...[
-                      const SizedBox(width: 6),
-                      SimulationTag(short: true, ruleName: simulation.ruleName),
-                    ],
-                    const Spacer(),
-                    Text(
-                      FormatUtils.relativeTime(item.startedAt),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: theme.textFaint,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    const SizedBox(width: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        FormatUtils.relativeTime(item.startedAt),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: theme.textFaint,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ],

@@ -51,14 +51,18 @@ class DioLensTag extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (leading != null) ...[leading!, const SizedBox(width: 4)],
-          Text(
-            label,
-            style: theme.monoTextStyle.copyWith(
-              color: foreground,
-              fontSize: fontSize,
-              fontWeight: fontWeight,
-              letterSpacing: letterSpacing,
-              height: 1,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.monoTextStyle.copyWith(
+                color: foreground,
+                fontSize: fontSize,
+                fontWeight: fontWeight,
+                letterSpacing: letterSpacing,
+                height: 1,
+              ),
             ),
           ),
         ],

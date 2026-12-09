@@ -1524,48 +1524,78 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
                 style: TextStyle(fontSize: 12, color: theme.warning),
               ),
             ),
-          Row(
-            children: [
-              if (!_isNew) ...[
-                OutlinedButton.icon(
-                  onPressed: _delete,
-                  icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                  label: const Text('Delete'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.danger,
-                    backgroundColor: theme.dangerBackground,
-                    side: BorderSide(
-                      color: theme.danger.withValues(alpha: 0.4),
+          // On a narrow phone, Delete and Duplicate keep only their icons.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final iconsOnly = constraints.maxWidth < 360;
+              Widget side({
+                required VoidCallback onPressed,
+                required IconData icon,
+                required String label,
+                required ButtonStyle style,
+              }) => iconsOnly
+                  ? Tooltip(
+                      message: label,
+                      child: OutlinedButton(
+                        onPressed: onPressed,
+                        style: style.copyWith(
+                          padding: const WidgetStatePropertyAll(
+                            EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                        ),
+                        child: Icon(icon, size: 18, semanticLabel: label),
+                      ),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: onPressed,
+                      icon: Icon(icon, size: 17),
+                      label: Text(label),
+                      style: style,
+                    );
+              return Row(
+                children: [
+                  if (!_isNew) ...[
+                    side(
+                      onPressed: _delete,
+                      icon: Icons.delete_outline_rounded,
+                      label: 'Delete',
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.danger,
+                        backgroundColor: theme.dangerBackground,
+                        side: BorderSide(
+                          color: theme.danger.withValues(alpha: 0.4),
+                        ),
+                        minimumSize: const Size(0, 44),
+                      ),
                     ),
-                    minimumSize: const Size(0, 44),
+                    const SizedBox(width: 8),
+                    side(
+                      onPressed: _duplicate,
+                      icon: Icons.copy_rounded,
+                      label: 'Duplicate',
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.text,
+                        backgroundColor: theme.surface2,
+                        side: BorderSide(color: theme.border),
+                        minimumSize: const Size(0, 44),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: problem == null ? _save : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: theme.accent,
+                        foregroundColor: theme.onAccent,
+                        minimumSize: const Size(0, 44),
+                      ),
+                      child: const Text('Save'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: _duplicate,
-                  icon: const Icon(Icons.copy_rounded, size: 17),
-                  label: const Text('Duplicate'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.text,
-                    backgroundColor: theme.surface2,
-                    side: BorderSide(color: theme.border),
-                    minimumSize: const Size(0, 44),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: FilledButton(
-                  onPressed: problem == null ? _save : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: theme.accent,
-                    foregroundColor: theme.onAccent,
-                    minimumSize: const Size(0, 44),
-                  ),
-                  child: const Text('Save'),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
         ],
       ),

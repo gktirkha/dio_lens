@@ -558,16 +558,19 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    switch (kind) {
-                      SimulationEditKind.query => 'Original',
-                      SimulationEditKind.variables => 'Original variables',
-                      _ => 'Original headers',
-                    },
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: theme.textMuted,
+                  Flexible(
+                    child: Text(
+                      switch (kind) {
+                        SimulationEditKind.query => 'Original',
+                        SimulationEditKind.variables => 'Original variables',
+                        _ => 'Original headers',
+                      },
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: theme.textMuted,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),

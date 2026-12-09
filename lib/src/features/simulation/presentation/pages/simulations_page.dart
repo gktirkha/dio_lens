@@ -929,28 +929,40 @@ class SimulationRuleTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    for (final chip in simulationChips(rule).take(2))
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 4),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.simulationBackground,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            chip,
-                            style: theme.monoTextStyle.copyWith(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: theme.simulation,
+                    // Wraps instead of pushing past the edge; the name
+                    // keeps at least half the row.
+                    Flexible(
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        runSpacing: 4,
+                        children: [
+                          for (final chip in simulationChips(rule).take(2))
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 4,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.simulationBackground,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  chip,
+                                  style: theme.monoTextStyle.copyWith(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: theme.simulation,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),

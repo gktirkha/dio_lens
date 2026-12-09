@@ -1,3 +1,23 @@
+## 5.0.1
+
+- **Fix: render overflows on narrow phones and large text.** Every screen
+  was checked at 320 pt wide with text scales up to 2.0. These now wrap,
+  shrink or shorten instead of overflowing:
+  - the tags of list rows, the detail header and the banner;
+  - long rule names in the Simulation box and the Simulations list, and
+    their tags;
+  - the editor's Delete / Duplicate / Save bar (icons only when narrow), its
+    request rows, "Original headers / variables" and section titles;
+  - the body Copy toolbar, the GraphQL document header and long GraphQL
+    error codes;
+  - pills in the settings sheet.
+- **Detail header.** The operation (or path) and URL now start at the same
+  left edge as the duration and size, not after the back button.
+- **Example.** An HTTP (simulated) section shows a mock response with a
+  delay and a 503 error with `Retry-After`.
+- A widget test opens every screen on a narrow phone at three text scales
+  and fails on any overflow.
+
 ## 5.0.0
 
 - **Breaking:** `themeMode` now defaults to `ThemeMode.system`; it was

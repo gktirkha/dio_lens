@@ -3,6 +3,7 @@ import 'package:dio_lens/dio_lens.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'demo_graphql.dart';
+import 'demo_http_simulations.dart';
 import 'demo_requests.dart';
 
 /// The example's Material theme for [brightness].
@@ -15,11 +16,13 @@ class DemoPage extends StatelessWidget {
   DemoPage({super.key, required Dio dio, required Dio pinnedDio})
     : _methods = methodRequests(dio),
       _bodies = bodyRequests(dio),
+      _simulated = httpSimulatedRequests(dio),
       _graphql = graphqlRequests(dio),
       _failures = failureRequests(dio, pinnedDio);
 
   final List<DemoRequest> _methods;
   final List<DemoRequest> _bodies;
+  final List<DemoRequest> _simulated;
   final List<DemoRequest> _graphql;
   final List<DemoRequest> _failures;
 
@@ -112,6 +115,13 @@ class DemoPage extends StatelessWidget {
             _RequestTile(request: r, onTap: () => _run(context, r)),
           const _SectionHeader('Bodies & statuses'),
           for (final r in _bodies)
+            _RequestTile(request: r, onTap: () => _run(context, r)),
+          const _SectionHeader('HTTP (simulated)'),
+          const Text(
+            'Answered by the HTTP rules in the Simulations tab, without '
+            'calling httpbingo.',
+          ),
+          for (final r in _simulated)
             _RequestTile(request: r, onTap: () => _run(context, r)),
           _SectionHeader(
             'GraphQL (simulated)',

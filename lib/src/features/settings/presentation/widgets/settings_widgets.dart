@@ -221,6 +221,7 @@ class SettingsOption extends StatelessWidget {
     final icon = this.icon;
     final text = Text(
       label,
+      textAlign: TextAlign.center,
       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
     );
     return Semantics(
@@ -245,16 +246,20 @@ class SettingsOption extends StatelessWidget {
                 ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
                 : const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
             child: compact
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (icon != null) ...[
-                        Icon(icon, size: 15, color: color),
-                        const SizedBox(width: 5),
+                // Shrinks rather than overflows in a narrow row of pills.
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (icon != null) ...[
+                          Icon(icon, size: 15, color: color),
+                          const SizedBox(width: 5),
+                        ],
+                        text,
                       ],
-                      text,
-                    ],
+                    ),
                   )
                 : Column(
                     mainAxisSize: MainAxisSize.min,

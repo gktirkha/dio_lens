@@ -189,7 +189,14 @@ class _Toolbar extends StatelessWidget {
             ?.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
       ),
     );
-    return Row(children: [leading, const Spacer(), copy]);
+    // Copy moves below the toggle when a narrow box has no room for both.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 6,
+      children: [leading, copy],
+    );
   }
 }
 
