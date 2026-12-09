@@ -11,6 +11,12 @@
   - the body Copy toolbar, the GraphQL document header and long GraphQL
     error codes;
   - pills in the settings sheet.
+- **Editor rows.** The open / close arrows of "Change the request" rows
+  (Redirect to, Path, Body…) sit at the right edge again, whatever the
+  title's length.
+- **Fix: replays of simulated requests.** Replaying a request a rule had
+  changed no longer marks the replay "Simulated" when the rule is off; a
+  replay is marked only when a rule fires on it.
 - **Detail header.** The operation (or path) and URL now start at the same
   left edge as the duration and size, not after the back button.
 - **Example.** An HTTP (simulated) section shows a mock response with a

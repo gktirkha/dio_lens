@@ -591,6 +591,32 @@ void main() {
   // ------------------------------------------------------------ Real response
 
   group('Real response', () {
+    test('a replay is marked only by a rule that fires on it', () async {
+      await setUpWith([
+        rule(
+          behavior: DioLensSimulationBehavior.realResponse,
+          headers: const [DioLensHeaderEdit(name: 'X-Sim', value: '1')],
+        ),
+      ]);
+      await call('/v1/a');
+      final first = await lastCaptured();
+      expect(first.summary.simulation, isNotNull);
+
+      final runtime = DioLensRuntime.current!;
+      runtime.simulations.setEnabled('r1', false);
+      await runtime.replayer.replay(first.full);
+      final off = await lastCaptured();
+      expect(off.summary.id, isNot(first.summary.id));
+      expect(off.summary.simulation, isNull);
+      expect(off.full.simulation, isNull);
+
+      runtime.simulations.setEnabled('r1', true);
+      await runtime.replayer.replay(first.full);
+      final on = await lastCaptured();
+      expect(on.summary.id, isNot(off.summary.id));
+      expect(on.summary.simulation?.ruleId, 'r1');
+    });
+
     test(
       'keep real status: body, status and headers untouched, only late',
       () async {

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../features/request_detail/domain/entities/request_detail_entity.dart';
 import '../features/graphql/domain/entities/graphql_info_entity.dart';
+import '../features/simulation/data/dio_lens_simulation_adapter.dart';
 import 'dio_lens_interceptor.dart';
 
 /// Re-sends captured requests: the original request when it is from this run,
@@ -94,8 +95,11 @@ class RequestReplayer {
       final data => data,
     },
     headers: Map.of(original.headers),
-    // A replay is a fresh call, not a GqlInterceptor retry.
-    extra: Map.of(original.extra)..remove(GraphQLExtraKeys.retries),
+    // A replay is a fresh call: not a GqlInterceptor retry, and not marked
+    // by the rule that fired on the original; rules decide again.
+    extra: Map.of(original.extra)
+      ..remove(GraphQLExtraKeys.retries)
+      ..remove(DioLensSimulationAdapter.extraKey),
     cancelToken: CancelToken(),
     onSendProgress: (_, _) {},
     onReceiveProgress: (_, _) {},
