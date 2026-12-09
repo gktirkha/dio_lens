@@ -83,8 +83,9 @@ The goal is that anything that leaves the inspector is correct for GraphQL and m
 ## Phase 4: Stats
 
 - **Panel:** a "GraphQL operations" panel, computed in `request_stats_calculator.dart` and grouped by operation type and name, not by `/graphql`. Each operation shows its count, a bar split into succeeded and failed requests, average latency, failures and partial results. It shows the top five; tapping it opens the full list. It is hidden when no GraphQL request was captured.
-- **Failure counts:** an operation's request fails when the HTTP request failed or the GraphQL status counts as failed, which follows the `graphqlErrorsAreFailures` setting. `invalid` always counts as a failure. The stats are recomputed when the setting changes. The overall cards and endpoint rankings stay HTTP-level.
-- **Tests:** the calculator, the setting, the JSON round trip and the list widget.
+- **Failure counts:** an operation's request fails when the HTTP request failed or the GraphQL status counts as failed, which follows the `graphqlErrorsAreFailures` setting. `invalid` always counts as a failure. The stats are recomputed when the setting changes. The overall cards stay HTTP-level.
+- **Endpoint rankings:** the slowest, most-failing, largest and most-called lists rank a named GraphQL request under its operation (`query Users`, `mutation DeletePost`, keyed by type and name like the panel), not under one `/graphql` row, and show it with the GQL tag. An anonymous operation keeps the path. Failures there stay HTTP-level; GraphQL errors show in the panel. HTTP requests are unchanged.
+- **Tests:** the calculator, the setting, the JSON round trip and the list widget, and endpoint rankings with several GraphQL operations on one path.
 
 ## Phase 5: Simulation
 

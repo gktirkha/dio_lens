@@ -32,10 +32,10 @@ abstract final class RequestStatsCalculator {
 
     final statusCounts = <RequestStatusClass, int>{};
     final latencies = <int>[];
-    final latencyByPath = <String, List<int>>{};
-    final largestByPath = <String, int>{};
-    final callsByPath = <String, int>{};
-    final failuresByPath = <String, int>{};
+    final latencyByPath = <_Endpoint, List<int>>{};
+    final largestByPath = <_Endpoint, int>{};
+    final callsByPath = <_Endpoint, int>{};
+    final failuresByPath = <_Endpoint, int>{};
     final callsByHost = <String, int>{};
     final operations = <(String, String?), _OperationTally>{};
     var finished = 0;
@@ -44,18 +44,21 @@ abstract final class RequestStatsCalculator {
     var totalBytes = 0;
 
     for (final r in requests) {
+      final endpoint = _Endpoint.of(r);
       final statusClass = r.statusClass;
       statusCounts[statusClass] = (statusCounts[statusClass] ?? 0) + 1;
       if (r.state != RequestState.pending) finished++;
       if (r.responseSize case final size?) {
         totalBytes += size;
-        if (size > (largestByPath[r.path] ?? -1)) largestByPath[r.path] = size;
+        if (size > (largestByPath[endpoint] ?? -1)) {
+          largestByPath[endpoint] = size;
+        }
       }
-      callsByPath[r.path] = (callsByPath[r.path] ?? 0) + 1;
+      callsByPath[endpoint] = (callsByPath[endpoint] ?? 0) + 1;
       if (r.isSuccess) successes++;
       if (r.isFailure) {
         failures++;
-        failuresByPath[r.path] = (failuresByPath[r.path] ?? 0) + 1;
+        failuresByPath[endpoint] = (failuresByPath[endpoint] ?? 0) + 1;
       }
       callsByHost[r.host] = (callsByHost[r.host] ?? 0) + 1;
 
@@ -63,7 +66,7 @@ abstract final class RequestStatsCalculator {
       final completedMs = r.state == RequestState.completed ? ms : null;
       if (completedMs != null) {
         latencies.add(completedMs);
-        (latencyByPath[r.path] ??= []).add(completedMs);
+        (latencyByPath[endpoint] ??= []).add(completedMs);
       }
 
       if (r.graphql case final info?) {
@@ -104,7 +107,9 @@ abstract final class RequestStatsCalculator {
       slowestEndpoints: _top(
         latencyByPath.entries.map(
           (e) => EndpointLatencyEntity(
-            path: e.key,
+            path: e.key.path,
+            operationType: e.key.type,
+            operationName: e.key.name,
             averageLatency: Duration(
               milliseconds: (e.value.reduce((a, b) => a + b) / e.value.length)
                   .round(),
@@ -115,19 +120,34 @@ abstract final class RequestStatsCalculator {
       ),
       topFailingEndpoints: _top(
         failuresByPath.entries.map(
-          (e) => NamedCountEntity(name: e.key, count: e.value),
+          (e) => NamedCountEntity(
+            name: e.key.path,
+            count: e.value,
+            operationType: e.key.type,
+            operationName: e.key.name,
+          ),
         ),
         (e) => e.count,
       ),
       largestResponses: _top(
         largestByPath.entries.map(
-          (e) => EndpointSizeEntity(path: e.key, bytes: e.value),
+          (e) => EndpointSizeEntity(
+            path: e.key.path,
+            bytes: e.value,
+            operationType: e.key.type,
+            operationName: e.key.name,
+          ),
         ),
         (e) => e.bytes,
       ),
       mostCalledEndpoints: _top(
         callsByPath.entries.map(
-          (e) => NamedCountEntity(name: e.key, count: e.value),
+          (e) => NamedCountEntity(
+            name: e.key.path,
+            count: e.value,
+            operationType: e.key.type,
+            operationName: e.key.name,
+          ),
         ),
         (e) => e.count,
       ),
@@ -174,6 +194,36 @@ abstract final class RequestStatsCalculator {
     final sorted = items.toList()..sort((a, b) => score(b).compareTo(score(a)));
     return List.unmodifiable(sorted);
   }
+}
+
+/// A row of the endpoint rankings: a named GraphQL operation, whatever path
+/// it was sent to, or else a path. Anonymous operations stay under their path.
+class _Endpoint {
+  _Endpoint(this.path, [this.type, this.name]);
+
+  factory _Endpoint.of(RequestListItemEntity r) => switch (r.graphql) {
+    GraphQLInfoEntity(:final type, name: final name?) => _Endpoint(
+      '$type $name',
+      type,
+      name,
+    ),
+    _ => _Endpoint(r.path),
+  };
+
+  /// The path, or `query Users` for an operation.
+  final String path;
+  final String? type;
+  final String? name;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Endpoint &&
+      other.path == path &&
+      other.type == type &&
+      other.name == name;
+
+  @override
+  int get hashCode => Object.hash(path, type, name);
 }
 
 /// Running counts of one GraphQL operation.

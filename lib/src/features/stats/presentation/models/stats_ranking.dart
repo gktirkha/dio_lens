@@ -1,4 +1,5 @@
 import '../../../../core/utils/format_utils.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
 import '../../domain/entities/request_stats_entity.dart';
 import '../widgets/ranked_list.dart';
 
@@ -38,6 +39,7 @@ enum StatsRanking {
           for (final e in stats.slowestEndpoints)
             (
               label: e.path,
+              operation: _operation(e.operationType, e.operationName),
               value: FormatUtils.duration(e.averageLatency),
               score: e.averageLatency.inMilliseconds.toDouble(),
               warn: e.averageLatency > slowThreshold,
@@ -48,6 +50,7 @@ enum StatsRanking {
           for (final e in stats.topFailingEndpoints)
             (
               label: e.name,
+              operation: _operation(e.operationType, e.operationName),
               value: '${e.count}×',
               score: e.count.toDouble(),
               warn: true,
@@ -58,6 +61,7 @@ enum StatsRanking {
           for (final e in stats.largestResponses)
             (
               label: e.path,
+              operation: _operation(e.operationType, e.operationName),
               value: FormatUtils.bytes(e.bytes),
               score: e.bytes.toDouble(),
               warn: false,
@@ -68,6 +72,7 @@ enum StatsRanking {
           for (final e in stats.mostCalledEndpoints)
             (
               label: e.name,
+              operation: _operation(e.operationType, e.operationName),
               value: '${e.count}×',
               score: e.count.toDouble(),
               warn: false,
@@ -78,6 +83,7 @@ enum StatsRanking {
           for (final e in stats.topHosts)
             (
               label: e.name,
+              operation: _operation(e.operationType, e.operationName),
               value: '${e.count}×',
               score: e.count.toDouble(),
               warn: false,
@@ -85,4 +91,9 @@ enum StatsRanking {
         ];
     }
   }
+
+  static GraphQLInfoEntity? _operation(String? type, String? name) =>
+      type == null
+      ? null
+      : GraphQLInfoEntity(type: type, name: name, source: GraphQLSource.shape);
 }

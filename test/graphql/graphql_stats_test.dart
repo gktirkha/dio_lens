@@ -9,8 +9,10 @@ import 'package:dio_lens/src/features/stats/data/repositories/stats_repository_i
 import 'package:dio_lens/src/features/stats/data/utils/request_stats_calculator.dart';
 import 'package:dio_lens/src/features/stats/domain/entities/graphql_operation_stats_entity.dart';
 import 'package:dio_lens/src/features/stats/domain/entities/request_stats_entity.dart';
+import 'package:dio_lens/src/features/stats/presentation/models/stats_ranking.dart';
 import 'package:dio_lens/src/features/stats/presentation/pages/stats_page.dart';
 import 'package:dio_lens/src/features/stats/presentation/widgets/graphql_operation_list.dart';
+import 'package:dio_lens/src/features/stats/presentation/widgets/ranked_list.dart';
 import 'package:dio_lens/src/theme/dio_lens_theme_scope.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +30,7 @@ RequestListItemEntity _op(
   },
   int status = 200,
   int ms = 100,
+  int size = 100,
   RequestState state = RequestState.completed,
 }) =>
     request(
@@ -37,6 +40,7 @@ RequestListItemEntity _op(
           statusCode: status,
           state: state,
           duration: Duration(milliseconds: ms),
+          responseSize: size,
           responseBody: response,
           responseContentType: 'application/json',
         )
@@ -135,6 +139,69 @@ void main() {
     test('survives a JSON round trip', () {
       final stats = RequestStatsCalculator.calculate(requests);
       expect(RequestStatsEntity.fromJson(stats.toJson()), stats);
+    });
+  });
+
+  group('Endpoint rankings', () {
+    final rest = request('rest').toListItem().path;
+
+    test('a named operation is its own row; anonymous keeps the path', () {
+      final stats = RequestStatsCalculator.calculate(requests);
+      expect(
+        {for (final e in stats.mostCalledEndpoints) e.name: e.count},
+        {
+          'query GetUser': 4,
+          'mutation AddTags': 2,
+          'mutation GetUser': 1,
+          'query Broken': 1,
+          '/graphql': 1,
+          rest: 1,
+        },
+      );
+      final getUser = stats.mostCalledEndpoints.first;
+      expect(
+        (getUser.operationType, getUser.operationName),
+        ('query', 'GetUser'),
+      );
+      final path = stats.mostCalledEndpoints.firstWhere(
+        (e) => e.name == '/graphql',
+      );
+      expect((path.operationType, path.operationName), (null, null));
+    });
+
+    test('the other rankings use the same rows', () {
+      final stats = RequestStatsCalculator.calculate(requests);
+      expect(
+        {for (final e in stats.topFailingEndpoints) e.name: e.count},
+        {'mutation AddTags': 1},
+        reason:
+            'only the 500 fails over HTTP; GraphQL errors in a 200 '
+            'show in the GraphQL operations panel',
+      );
+      final slowest = {
+        for (final e in stats.slowestEndpoints) e.path: e.averageLatency,
+      };
+      expect(slowest['query GetUser'], const Duration(milliseconds: 200));
+      expect(slowest['mutation AddTags'], const Duration(milliseconds: 60));
+      expect({
+        for (final e in stats.largestResponses) e.path: e.bytes,
+      }, containsPair('query GetUser', 100));
+      expect(stats.topHosts.every((h) => h.operationType == null), isTrue);
+    });
+
+    testWidgets('rows show the operation with the GQL tag', (t) async {
+      final stats = RequestStatsCalculator.calculate(requests);
+      final items = StatsRanking.mostCalledEndpoints.items(stats);
+      await t.pumpWidget(
+        MaterialApp(
+          home: DioLensThemeScope(
+            child: Material(child: RankedList(items: items)),
+          ),
+        ),
+      );
+      expect(find.text('GQL'), findsNWidgets(4));
+      expect(find.text('/graphql'), findsOneWidget);
+      expect(find.textContaining('GetUser'), findsNWidgets(2));
     });
   });
 

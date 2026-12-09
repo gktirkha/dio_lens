@@ -13,6 +13,8 @@ _EndpointLatencyEntity _$EndpointLatencyEntityFromJson(
   averageLatency: Duration(
     microseconds: (json['average_latency'] as num).toInt(),
   ),
+  operationType: json['operation_type'] as String?,
+  operationName: json['operation_name'] as String?,
 );
 
 Map<String, dynamic> _$EndpointLatencyEntityToJson(
@@ -20,4 +22,6 @@ Map<String, dynamic> _$EndpointLatencyEntityToJson(
 ) => <String, dynamic>{
   'path': instance.path,
   'average_latency': instance.averageLatency.inMicroseconds,
+  'operation_type': instance.operationType,
+  'operation_name': instance.operationName,
 };
