@@ -212,12 +212,22 @@ void main() {
   });
 
   group('detail tabs', () {
-    testWidgets('Request: document, variables, raw body folded', (t) async {
+    testWidgets('Request: document, variables, raw body open', (t) async {
       await pump(t, RequestTab(request: gqlRequest(responseBody: _partial)));
-      expect(find.text('DOCUMENT'), findsOneWidget);
-      expect(find.text('VARIABLES'), findsOneWidget);
+      // Document, variables and raw body are open boxes with a count.
+      expect(find.text('Document'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^\d+ lines$')), findsOneWidget);
+      // Variables sit in an open box like the raw body, with a key count.
+      expect(find.text('Variables'), findsOneWidget);
+      expect(find.text('2 keys'), findsOneWidget);
+      expect(find.textContaining('5031', findRichText: true), findsWidgets);
       expect(find.text('Raw body'), findsOneWidget);
       expect(find.text('BODY'), findsNothing);
+      // The raw body starts open: its "operationName" key is on screen.
+      expect(
+        find.textContaining('operationName', findRichText: true),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Request: redacted variables are masked on screen', (t) async {
@@ -256,8 +266,11 @@ void main() {
       expect(find.text('BAD_USER_INPUT'), findsOneWidget);
       expect(find.text('PATH  addTags', findRichText: true), findsOneWidget);
       expect(find.text('AT  line:col 2:3', findRichText: true), findsOneWidget);
-      expect(find.text('DATA'), findsOneWidget);
+      expect(find.text('Data'), findsOneWidget);
+      expect(find.text('1 key'), findsOneWidget);
       expect(find.text('Raw body'), findsOneWidget);
+      // The raw body starts open: its "errors" key is on screen.
+      expect(find.textContaining('"errors"', findRichText: true), findsWidgets);
     });
 
     testWidgets('Response: a body that is not GraphQL is shown', (t) async {

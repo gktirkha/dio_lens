@@ -63,8 +63,9 @@ class ResponseTab extends StatelessWidget {
     final body = request.responseBody;
     final isImage = contentType.toLowerCase().startsWith('image/');
     final graphql = graphqlResponseSections(request);
-    // A readable GraphQL answer shows its parts and keeps the raw body
-    // folded; a body that is not GraphQL is shown as usual below its status.
+    // A readable GraphQL answer shows its parts, then the raw body in a
+    // section that starts open; a body that is not GraphQL is shown as usual
+    // below its status.
     final foldBody =
         graphql != null &&
         request.graphqlResult?.status != GraphQLStatus.invalid;
@@ -92,6 +93,7 @@ class ResponseTab extends StatelessWidget {
       if (foldBody)
         CollapsibleSection(
           title: 'Raw body',
+          initiallyExpanded: true,
           trailingLabel: FormatUtils.shortContentType(
             request.responseContentType,
           ),

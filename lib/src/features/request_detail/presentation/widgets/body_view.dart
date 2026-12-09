@@ -34,6 +34,21 @@ class BodyView extends StatelessWidget {
   /// Shown when [body] is null, e.g. "No request body."
   final String emptyLabel;
 
+  /// [value] as indented JSON for reading: a line break inside a string, such
+  /// as in a GraphQL query, starts a new line instead of showing as `\n`.
+  /// Not always valid JSON; Copy copies the encoded form.
+  static String readableJson(Object? value) =>
+      const JsonEncoder.withIndent('  ')
+          .convert(value)
+          .replaceAllMapped(
+            _escape,
+            (m) => m[1] == null || m[1] == 'n' ? '\n' : m[0]!,
+          );
+
+  /// A `\r\n` or `\n` escape in encoded JSON, or any other escape, matched
+  /// whole so an escaped backslash before `n` (`\\n`) stays as it is.
+  static final _escape = RegExp(r'\\r\\n|\\(.)');
+
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
@@ -102,7 +117,7 @@ class _JsonBody extends StatefulWidget {
 class _JsonBodyState extends State<_JsonBody>
     with AutomaticKeepAliveClientMixin, KeepAliveOnceChanged {
   bool _pretty = true;
-  String get _raw => const JsonEncoder.withIndent('  ').convert(widget.body);
+  String get _raw => BodyView.readableJson(widget.body);
 
   String get _copyRaw =>
       const JsonEncoder.withIndent('  ').convert(widget.copyBody);
@@ -122,6 +137,7 @@ class _JsonBodyState extends State<_JsonBody>
             },
           ),
           copyText: _copyRaw,
+          readableCopyText: BodyView.readableJson(widget.copyBody),
         ),
         const SizedBox(height: 10),
         _pretty ? JsonTreeView(value: widget.body) : _RawBox(text: _raw),
@@ -131,38 +147,57 @@ class _JsonBodyState extends State<_JsonBody>
 }
 
 class _Toolbar extends StatelessWidget {
-  const _Toolbar({required this.leading, required this.copyText});
+  const _Toolbar({
+    required this.leading,
+    required this.copyText,
+    this.readableCopyText,
+  });
 
   final Widget leading;
+
+  /// What a tap on Copy copies.
   final String copyText;
+
+  /// What a double tap on Copy copies: the body with line breaks inside
+  /// strings shown as new lines. Ignored when it is the same as [copyText].
+  final String? readableCopyText;
 
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
-    return Row(
-      children: [
-        leading,
-        const Spacer(),
-        OutlinedButton.icon(
-          onPressed: () => copyToClipboard(context, copyText, label: 'Body'),
-          icon: const Icon(Icons.content_copy_rounded, size: 13),
-          label: const Text('Copy'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: theme.textMuted,
-            backgroundColor: theme.surface2,
-            side: BorderSide(color: theme.border),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            minimumSize: const Size(0, 28),
-            visualDensity: VisualDensity.compact,
-            textStyle: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
+    final readable = readableCopyText;
+    Widget copy = OutlinedButton.icon(
+      onPressed: () => copyToClipboard(context, copyText, label: 'Body'),
+      icon: const Icon(Icons.content_copy_rounded, size: 13),
+      label: const Text('Copy'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: theme.textMuted,
+        backgroundColor: theme.surface2,
+        side: BorderSide(color: theme.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimumSize: const Size(0, 28),
+        visualDensity: VisualDensity.compact,
+        textStyle: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
+      ),
     );
+    if (readable != null && readable != copyText) {
+      // A double tap wins over the button's tap, so a single tap waits for
+      // the double-tap window before copying.
+      copy = Tooltip(
+        message: 'Double-tap to copy with line breaks',
+        child: GestureDetector(
+          onDoubleTap: () => copyToClipboard(
+            context,
+            readable,
+            label: 'Body with line breaks',
+          ),
+          child: copy,
+        ),
+      );
+    }
+    return Row(children: [leading, const Spacer(), copy]);
   }
 }
 

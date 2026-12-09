@@ -131,9 +131,10 @@ class RequestTab extends StatelessWidget {
         ),
       if (graphql != null)
         // The GraphQL sections above show what the body says; the body as
-        // sent stays one tap away.
+        // sent follows, open, and can be folded away.
         CollapsibleSection(
           title: 'Raw body',
+          initiallyExpanded: true,
           trailingLabel: request.requestBody == null
               ? 'none'
               : FormatUtils.shortContentType(request.requestContentType),

@@ -83,11 +83,17 @@ class KeyValueBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
+    final radius = BorderRadius.circular(12);
     return Container(
       decoration: BoxDecoration(
         color: theme.surface2.withValues(alpha: 0.5),
+        borderRadius: radius,
+      ),
+      // The border is painted over the content, so the title row's fill does
+      // not hide it at the corners.
+      foregroundDecoration: BoxDecoration(
         border: Border.all(color: theme.border),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: radius,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(

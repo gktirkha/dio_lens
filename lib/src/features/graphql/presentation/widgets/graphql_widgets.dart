@@ -9,6 +9,7 @@ import '../../../../core/widgets/dio_lens_tag.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../request_detail/domain/entities/request_detail_entity.dart';
 import '../../../request_detail/presentation/widgets/body_view.dart';
+import '../../../request_detail/presentation/widgets/collapsible_section.dart';
 import '../../../request_detail/presentation/widgets/key_value_box.dart';
 import '../../../request_detail/presentation/widgets/overview_widgets.dart';
 import '../../domain/entities/graphql_info_entity.dart';
@@ -226,15 +227,19 @@ List<Widget>? graphqlRequestSections(
   final variables = payload.variables;
   final copyVariables = copy == null ? null : read(copy)?.variables;
   return [
-    _Labelled(
-      label: 'Document',
+    CollapsibleSection(
+      title: 'Document',
+      initiallyExpanded: true,
+      trailingLabel: _lines(GraphQLDocument.format(payload.document)),
       child: GraphQLDocumentView(
         document: payload.document,
         transport: payload.transport,
       ),
     ),
-    _Labelled(
-      label: 'Variables',
+    CollapsibleSection(
+      title: 'Variables',
+      initiallyExpanded: true,
+      trailingLabel: _keys(variables),
       child: variables == null || variables.isEmpty
           ? const _Muted('No variables.')
           : BodyView(
@@ -275,8 +280,10 @@ List<Widget>? graphqlResponseSections(RequestDetailEntity request) {
     ),
     if (result.errors.isNotEmpty) GraphQLErrorsBox(errors: result.errors),
     if (result.hasDataKey)
-      _Labelled(
-        label: info.keys.data == 'data' ? 'Data' : 'Data (${info.keys.data})',
+      CollapsibleSection(
+        title: info.keys.data == 'data' ? 'Data' : 'Data (${info.keys.data})',
+        initiallyExpanded: true,
+        trailingLabel: result.data == null ? 'null' : _keys(result.data),
         child: result.data == null
             ? const _Muted('null')
             : BodyView(
@@ -286,10 +293,12 @@ List<Widget>? graphqlResponseSections(RequestDetailEntity request) {
               ),
       ),
     if (result.extensions case final extensions?)
-      _Labelled(
-        label: info.keys.extensions == 'extensions'
+      CollapsibleSection(
+        title: info.keys.extensions == 'extensions'
             ? 'Extensions'
             : 'Extensions (${info.keys.extensions})',
+        initiallyExpanded: true,
+        trailingLabel: _keys(extensions),
         child: BodyView(
           body: extensions,
           contentType: 'application/json',
@@ -436,11 +445,16 @@ class GraphQLErrorsBox extends StatelessWidget {
       ),
       textDirection: TextDirection.ltr,
     );
+    final radius = BorderRadius.circular(12);
     return Container(
       decoration: BoxDecoration(
         color: theme.surface2.withValues(alpha: 0.5),
+        borderRadius: radius,
+      ),
+      // Painted over the content, so the title row does not hide the corners.
+      foregroundDecoration: BoxDecoration(
         border: Border.all(color: theme.border),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: radius,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -578,19 +592,20 @@ class _CopyButton extends StatelessWidget {
   }
 }
 
-class _Labelled extends StatelessWidget {
-  const _Labelled({required this.label, required this.child});
+/// A section's key count: "none", "1 key", "3 keys"; for a list, its items;
+/// null for a single value.
+String? _keys(Object? value) => switch (value) {
+  final Map<dynamic, dynamic> m when m.isEmpty => 'none',
+  final Map<dynamic, dynamic> m => m.length == 1 ? '1 key' : '${m.length} keys',
+  final List<dynamic> l => l.length == 1 ? '1 item' : '${l.length} items',
+  null => 'none',
+  _ => null,
+};
 
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [OverviewLabel(label), const SizedBox(height: 6), child],
-    );
-  }
+/// A document's line count, such as "12 lines".
+String _lines(String text) {
+  final n = '\n'.allMatches(text).length + 1;
+  return n == 1 ? '1 line' : '$n lines';
 }
 
 class _Muted extends StatelessWidget {
