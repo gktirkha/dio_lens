@@ -146,7 +146,12 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
   GraphQLResult? get graphqlResult {
     final info = graphql;
     if (info == null || state != RequestState.completed) return null;
-    return GraphQLResult.read(responseBody, keys: info.keys);
+    return GraphQLResult.read(
+      responseBody,
+      keys: info.keys,
+      method: method,
+      fromDioGraphql: info.source == GraphQLSource.dioGraphql,
+    );
   }
 
   /// Whether the GraphQL answer counts as failed; see
@@ -163,7 +168,11 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
     final body = requestBody;
     final type = (requestContentType ?? '').toLowerCase();
     final multipart = type.startsWith('multipart/') && body is Map;
-    final parts = <String>['curl -X $method ${_shell('$uri')}'];
+    // `-X HEAD` makes curl wait for a body that never comes; `-I` does not.
+    final verb = method.toUpperCase() == 'HEAD' && body == null
+        ? '-I'
+        : '-X $method';
+    final parts = <String>['curl $verb ${_shell('$uri')}'];
     requestHeaders.forEach((k, v) {
       // curl writes its own multipart Content-Type, with a new boundary.
       if (multipart && k.toLowerCase() == 'content-type') return;

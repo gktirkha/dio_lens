@@ -5,6 +5,7 @@ import '../../../../core/widgets/dio_lens_icon_button.dart';
 import '../../../../core/widgets/dio_lens_menu.dart';
 import '../../../../core/widgets/method_chip.dart';
 import '../../../../theme/dio_lens_theme.dart';
+import '../../../../core/utils/http_methods.dart';
 
 /// Header of the request list: brand, theme toggle, search, method filter and
 /// the overflow menu.
@@ -29,14 +30,7 @@ class RequestHomeHeader extends StatelessWidget {
   });
 
   /// Methods offered in the method filter.
-  static const List<String> filterMethods = [
-    'GET',
-    'POST',
-    'PUT',
-    'PATCH',
-    'DELETE',
-    'QUERY',
-  ];
+  static const List<String> filterMethods = httpMethods;
 
   /// Whether the search field is shown.
   final bool searchOpen;

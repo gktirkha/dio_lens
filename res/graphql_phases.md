@@ -19,7 +19,7 @@ The goal is that every GraphQL request is recognised and stored with its GraphQL
   - `keys`: a `Map<String, String>`, defaults merged with `gql.keyNames`.
 - **Detector** (`graphql_detector.dart`):
   - First it reads `extra`.
-  - If `extra` has nothing, it checks the request shape: a JSON map with `query`, a JSON string body, multipart `operations` + `map`, or a GET/QUERY request with a `query` URL parameter.
+  - If `extra` has nothing, it checks the request shape: a JSON map with `query`, a JSON string body, multipart `operations` + `map`, or, with no body, a `query` URL parameter. The method is never checked: GraphQL over HTTP requires only POST, and dio_graphql 1.6.0 sends any method with the operation in the URL or the body (`inUrl`).
   - When `extra` doesn't give the operation type and name, it reads them from the document.
   - It runs at pending time in `RequestCapture`, because `extra` is not stored.
 - **Result parser** (`graphql_result.dart`):
@@ -70,7 +70,7 @@ The goal is that anything that leaves the inspector is correct for GraphQL and m
 
 - **Variable redaction:**
   - A `redactVariablesList` setting.
-  - `RequestRedactor` masks those keys at any depth: in the JSON body, a JSON string body, multipart `operations` and the GET `variables` parameter.
+  - `RequestRedactor` masks those keys at any depth: in the JSON body, a JSON string body, multipart `operations` and the `variables` URL parameter of any method.
   - It works for every target: UI, clipboard, console and external.
 - **cURL:** multipart is sent as `-F` parts.
 - **Console logger:** a line like `POST /graphql · mutation AddTags → 200 PARTIAL (1 error: BAD_USER_INPUT at addTags)`, with the log level taken from the GraphQL status.
@@ -94,14 +94,14 @@ The goal is to mock GraphQL answers and rewrite GraphQL requests.
   - `kind` (http or graphql).
   - The match gains `graphqlOnly`, `operationType` and `operationName`.
   - GraphQL outcomes: errors (message, code, path), `partial` with data, and the HTTP status.
-  - The request rewrite gains `variables` edits and `sendAs` (GET / POST / QUERY; mutations stay POST).
+  - The request rewrite gains `variables` edits and `sendAs`: any method (GET, POST, PUT, PATCH, DELETE, QUERY, HEAD, OPTIONS) plus URL or body, for queries and mutations alike, as dio_graphql 1.6.0 allows.
 - **Matching:**
   - Operation fields are read from the stored GraphQL info.
   - Specificity order: name, then type, then GraphQL-only, then query.
   - The overlap check covers the new fields.
 - **Adapter:**
   - Builds the response body with the endpoint's key names (data is null on a 200 that isn't partial).
-  - Re-encodes the request for "Send as". GET moves query, operationName and variables into the URL and adds `Apollo-Require-Preflight`.
+  - Re-encodes the request for "Send as". In the URL (the default for GET and HEAD) moves query, operationName and variables into the query string and adds `Apollo-Require-Preflight`; in the body (the default for the rest) sends JSON, multipart when there are files. Files cannot go in the URL.
 - **Editor:**
   - A rule type selector.
   - The GraphQL match section with operation suggestions.
@@ -116,7 +116,7 @@ The goal is to mock GraphQL answers and rewrite GraphQL requests.
 
 ## Phase 6: Release
 
-- **Example app:** a "Simulate GraphQL request" button (POST, GET, QUERY, multipart, and the error, partial and 401 outcomes).
+- **Example app:** a "Simulate GraphQL request" button (any method, URL or body, multipart, and the error, partial and 401 outcomes).
 - **Docs:** a README section on dio_graphql compatibility, which `extra` keys are read, and that subscriptions don't appear.
 - **CHANGELOG** and version **4.1.0** (minor: all additions are optional and nullable).
 - **Checks:** `dart analyze`, the full test suite and `dart pub publish --dry-run`.

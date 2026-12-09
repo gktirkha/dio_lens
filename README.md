@@ -247,7 +247,9 @@ All four are on by default; an empty set turns redaction off.
 GraphQL variables are matched by name at any depth (`input.password` too),
 wherever the request carries them: a JSON body, JSON sent as text, form fields,
 the `operations` part of a multipart upload, and the `variables` URL
-parameter of a GET.
+parameter of a request sent in the URL. Any HTTP method is recognised: GET,
+POST, PUT, PATCH, DELETE, QUERY, HEAD and OPTIONS, with the operation in the
+URL or the body.
 
 ```dart
 DioLens.init(

@@ -179,7 +179,7 @@ class DioLensConsoleLogger {
     _printBoxed(
       header: _withState(
         'RESPONSE',
-        '${_simulated(response.requestOptions)}${response.requestOptions.method}${_operation(graphql)} ║ Status: ${response.statusCode} ${response.statusMessage ?? ''}${_graphqlResult(graphql, response.data)}  ║ Time: ${_calculateTimeDifference(response.requestOptions.extra)} ms',
+        '${_simulated(response.requestOptions)}${response.requestOptions.method}${_operation(graphql)} ║ Status: ${response.statusCode} ${response.statusMessage ?? ''}${_graphqlResult(graphql, response.data, response.requestOptions.method)}  ║ Time: ${_calculateTimeDifference(response.requestOptions.extra)} ms',
       ),
       text: _maskUrl(response.requestOptions.uri, dioSettings, graphql),
     );
@@ -223,7 +223,7 @@ class DioLensConsoleLogger {
       _printBoxed(
         header: _withState(
           'ERROR',
-          '${_simulated(err.requestOptions)}DioError$operation ║ Status: ${response?.statusCode} ${response?.statusMessage ?? ''}${_graphqlResult(graphql, response?.data)} ║ Time: ${_calculateTimeDifference(err.requestOptions.extra)} ms',
+          '${_simulated(err.requestOptions)}DioError$operation ║ Status: ${response?.statusCode} ${response?.statusMessage ?? ''}${_graphqlResult(graphql, response?.data, err.requestOptions.method)} ║ Time: ${_calculateTimeDifference(err.requestOptions.extra)} ms',
         ),
         text: uri == null ? null : _maskUrl(uri, dioSettings, graphql),
       );
@@ -364,11 +364,23 @@ class DioLensConsoleLogger {
 
   /// ` · PARTIAL (1 error: BAD_USER_INPUT at addTags)` after the status when
   /// a GraphQL answer has errors or is not GraphQL; empty otherwise.
-  static String _graphqlResult(GraphQLInfoEntity? graphql, Object? body) {
+  static String _graphqlResult(
+    GraphQLInfoEntity? graphql,
+    Object? body,
+    String method,
+  ) {
     if (graphql == null) return '';
-    final result = GraphQLResult.read(body, keys: graphql.keys);
+    final result = GraphQLResult.read(
+      body,
+      keys: graphql.keys,
+      method: method,
+      fromDioGraphql: graphql.source == GraphQLSource.dioGraphql,
+    );
     if (result == null) return '';
     final label = switch (result.status) {
+      GraphQLStatus.none when result.headResponse => 'NO BODY (HEAD)',
+      GraphQLStatus.invalid when result.headResponse =>
+        'NOT GQL (HEAD, NO BODY)',
       GraphQLStatus.partial => 'PARTIAL',
       GraphQLStatus.error => 'GQL ERROR',
       GraphQLStatus.invalid => 'NOT GQL',

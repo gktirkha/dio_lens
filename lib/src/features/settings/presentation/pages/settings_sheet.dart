@@ -385,8 +385,8 @@ class _SettingsBody extends StatelessWidget {
               icon: Icons.info_outline_rounded,
               text:
                   "Subscriptions run over a WebSocket, not Dio, so they don't "
-                  'appear here. Queries and mutations sent over GET, POST or '
-                  'QUERY do.',
+                  'appear here. Queries and mutations sent over HTTP do, '
+                  'with any method, in the URL or the body.',
             ),
           ],
         ),

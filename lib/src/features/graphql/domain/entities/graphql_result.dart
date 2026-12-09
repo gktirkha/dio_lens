@@ -99,6 +99,7 @@ class GraphQLResult {
     this.hasDataKey = false,
     this.errors = const [],
     this.extensions,
+    this.headResponse = false,
   });
 
   /// Text Dio Lens appends to a body it cut at the size limit; a cut body
@@ -107,11 +108,24 @@ class GraphQLResult {
 
   /// Reads a captured response [body] (a JSON map or a string); null when it
   /// was cut at the size limit.
+  ///
+  /// A response to a `HEAD` [method] never has a body, so an empty one is
+  /// marked [headResponse]. It reads as [GraphQLStatus.none], unless the
+  /// request came from dio_graphql ([fromDioGraphql]), which throws on it:
+  /// then it is [GraphQLStatus.invalid].
   static GraphQLResult? read(
     Object? body, {
     GraphQLKeyNames keys = const GraphQLKeyNames(),
+    String? method,
+    bool fromDioGraphql = false,
   }) {
     if (body is String && body.contains(truncationMarker)) return null;
+    if (method?.toUpperCase() == 'HEAD' && (body == null || body == '')) {
+      return GraphQLResult(
+        status: fromDioGraphql ? GraphQLStatus.invalid : GraphQLStatus.none,
+        headResponse: true,
+      );
+    }
     final map = switch (body) {
       final Map<dynamic, dynamic> m => m,
       final String text => _decodeObject(text),
@@ -155,6 +169,10 @@ class GraphQLResult {
   /// The response's `extensions`.
   final Map<String, dynamic>? extensions;
 
+  /// Whether this is the empty response to a `HEAD` request, which by HTTP
+  /// never carries a body.
+  final bool headResponse;
+
   /// The outcome in words, such as `Partial: data with 1 error`.
   String get summary {
     final n = errors.length;
@@ -163,6 +181,10 @@ class GraphQLResult {
       GraphQLStatus.success => 'Success: data, no errors',
       GraphQLStatus.partial => 'Partial: data with $count',
       GraphQLStatus.error => 'Error: $count, no data',
+      GraphQLStatus.none when headResponse =>
+        'No body: a HEAD response never has one',
+      GraphQLStatus.invalid when headResponse =>
+        'No body: a HEAD response never has one, so dio_graphql throws',
       GraphQLStatus.none => 'No data or errors in the body',
       GraphQLStatus.invalid =>
         'Not a GraphQL response: the body is not a JSON object, '

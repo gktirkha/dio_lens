@@ -18,6 +18,7 @@ import '../widgets/simulation_body_editor.dart';
 import '../widgets/simulation_editor_fields.dart';
 import '../widgets/simulation_request_section.dart';
 import '../widgets/simulation_widgets.dart';
+import '../../../../core/utils/http_methods.dart';
 
 /// The request a new rule starts from: its method, host, path and query.
 @immutable
@@ -183,17 +184,7 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
   late final TextEditingController _path;
   late final TextEditingController _client;
 
-  static const _methods = [
-    DioLensSimulationMatch.anyMethod,
-    'GET',
-    'POST',
-    'PUT',
-    'PATCH',
-    'DELETE',
-    'QUERY',
-    'HEAD',
-    'OPTIONS',
-  ];
+  static const _methods = [DioLensSimulationMatch.anyMethod, ...httpMethods];
 
   @override
   void initState() {
