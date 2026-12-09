@@ -96,8 +96,8 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensBubblePosition.bottomEnd)
     DioLensBubblePosition bubblePosition,
 
-    /// Code only: the build modes in which [redactionTargets], [redactedHeaders]
-    /// and [redactedQueryParams] stay as given to `DioLens.init`; stored
+    /// Code only: the build modes in which [redactionTargets], [redactedHeaders],
+    /// [redactedQueryParams] and [redactedVariables] stay as given to `DioLens.init`; stored
     /// settings, the settings sheet and `DioLens.updateSettings` can't change
     /// them there. Never locked by default. Never stored.
     @JsonKey(includeFromJson: false, includeToJson: false)
@@ -139,8 +139,8 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensSettings.defaultDeleteConfirmation)
     Set<DioLensDeleteConfirmation> deleteConfirmation,
 
-    /// Where the values of [redactedHeaders] and [redactedQueryParams] are
-    /// masked: any of the UI, the clipboard, console logs and external
+    /// Where the values of [redactedHeaders], [redactedQueryParams] and
+    /// [redactedVariables] are masked: any of the UI, the clipboard, console logs and external
     /// (exports and shared reports). Empty turns redaction off.
     @JsonKey(name: 'redaction_targets', readValue: _readRedactionTargets)
     @Default(DioLensSettings.allRedactionTargets)
@@ -157,6 +157,12 @@ abstract class DioLensSettings with _$DioLensSettings {
     @JsonKey(name: 'redacted_query_params')
     @Default(DioLensSettings.defaultRedactedQueryParams)
     List<String> redactedQueryParams,
+
+    /// GraphQL variable names masked for [redactionTargets], at any depth of
+    /// the variables (`input.password` too); matched case-insensitively.
+    @JsonKey(name: 'redacted_variables')
+    @Default(DioLensSettings.defaultRedactedVariables)
+    List<String> redactedVariables,
 
     /// Response header names suggested in the simulation editor, after those
     /// tied to the rule's status.
@@ -234,6 +240,20 @@ abstract class DioLensSettings with _$DioLensSettings {
     'apikey',
     'password',
   ];
+
+  /// GraphQL variable names masked by default.
+  static const List<String> defaultRedactedVariables = [
+    'password',
+    'token',
+    'secret',
+  ];
+
+  /// Whether the GraphQL variable [name] is masked for [target] (the UI by
+  /// default). Case-insensitive.
+  bool isVariableRedacted(
+    String name, {
+    DioLensRedactionTarget target = DioLensRedactionTarget.ui,
+  }) => redactionTargets.contains(target) && _matches(redactedVariables, name);
 
   /// Whether the header [name] is masked for [target] (the UI by default).
   /// Case-insensitive.

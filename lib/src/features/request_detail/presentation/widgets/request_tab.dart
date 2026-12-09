@@ -6,6 +6,7 @@ import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/enums/dio_lens_redaction_target.dart';
+import '../../../settings/domain/utils/request_redactor.dart';
 import '../../domain/entities/request_detail_entity.dart';
 import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 import 'body_view.dart';
@@ -30,7 +31,7 @@ class RequestTab extends StatelessWidget {
   /// The request shown.
   final RequestDetailEntity request;
 
-  /// Decides which headers and query params are masked.
+  /// Decides which headers, query params and GraphQL variables are masked.
   final DioLensSettings settings;
 
   @override
@@ -72,10 +73,19 @@ class RequestTab extends StatelessWidget {
     RequestDetailEntity request,
     Widget? leading,
   ) {
+    // GraphQL variables masked on screen and, separately, for copies.
+    final copied = RequestRedactor.redactVariables(
+      request,
+      settings,
+      target: DioLensRedactionTarget.clipboard,
+    );
+    request = RequestRedactor.redactVariables(request, settings);
     final params = request.queryParameters;
-    final graphql = graphqlRequestSections(request);
+    final copiedParams = copied.queryParameters;
+    final graphql = graphqlRequestSections(request, copy: copied);
     final body = BodyView(
       body: request.requestBody,
+      copyBody: copied.requestBody,
       contentType: request.requestContentType,
       emptyLabel: 'No request body.',
     );
@@ -104,10 +114,13 @@ class RequestTab extends StatelessWidget {
         KeyValueBox(
           title: 'Query params',
           entries: [
-            for (final p in params)
+            for (final (i, p) in params.indexed)
               KeyValueEntry(
                 p.key,
                 p.value,
+                copyText: i < copiedParams.length
+                    ? copiedParams[i].value
+                    : null,
                 redacted: settings.isQueryParamRedacted(p.key),
                 copyRedacted: settings.isQueryParamRedacted(
                   p.key,

@@ -17,10 +17,16 @@ class BodyView extends StatelessWidget {
     required this.body,
     required this.contentType,
     required this.emptyLabel,
+    this._copyBody,
   });
 
   /// Decoded body: map, list, string or null.
   final Object? body;
+
+  final Object? _copyBody;
+
+  /// What Copy copies: [body] unless a differently masked copy was given.
+  Object? get copyBody => _copyBody ?? body;
 
   /// MIME type of the body.
   final String? contentType;
@@ -44,15 +50,21 @@ class BodyView extends StatelessWidget {
         type.contains('x-www-form-urlencoded') ||
         type.contains('multipart/form-data');
     if (isForm && body is Map) {
+      final copy = copyBody;
       final entries = [
-        for (final e in body.entries) KeyValueEntry('${e.key}', '${e.value}'),
+        for (final e in body.entries)
+          KeyValueEntry(
+            '${e.key}',
+            '${e.value}',
+            copyText: copy is Map ? '${copy[e.key]}' : null,
+          ),
       ];
       return KeyValueBox(title: 'Form data', entries: entries);
     }
     if (type.startsWith('text/') || body is String) {
-      final text = body is String
-          ? body
-          : const JsonEncoder.withIndent('  ').convert(body);
+      String asText(Object? b) =>
+          b is String ? b : const JsonEncoder.withIndent('  ').convert(b);
+      final text = asText(body);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -66,21 +78,22 @@ class BodyView extends StatelessWidget {
                 color: theme.textFaint,
               ),
             ),
-            copyText: text,
+            copyText: asText(copyBody),
           ),
           const SizedBox(height: 10),
           _RawBox(text: text),
         ],
       );
     }
-    return _JsonBody(body: body);
+    return _JsonBody(body: body, copyBody: copyBody);
   }
 }
 
 class _JsonBody extends StatefulWidget {
-  const _JsonBody({required this.body});
+  const _JsonBody({required this.body, required this.copyBody});
 
   final Object body;
+  final Object? copyBody;
 
   @override
   State<_JsonBody> createState() => _JsonBodyState();
@@ -89,8 +102,10 @@ class _JsonBody extends StatefulWidget {
 class _JsonBodyState extends State<_JsonBody>
     with AutomaticKeepAliveClientMixin, KeepAliveOnceChanged {
   bool _pretty = true;
-  late final String _raw = const JsonEncoder.withIndent('  ')
-      .convert(widget.body);
+  String get _raw => const JsonEncoder.withIndent('  ').convert(widget.body);
+
+  String get _copyRaw =>
+      const JsonEncoder.withIndent('  ').convert(widget.copyBody);
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +121,7 @@ class _JsonBodyState extends State<_JsonBody>
               setState(() => _pretty = pretty);
             },
           ),
-          copyText: _raw,
+          copyText: _copyRaw,
         ),
         const SizedBox(height: 10),
         _pretty ? JsonTreeView(value: widget.body) : _RawBox(text: _raw),

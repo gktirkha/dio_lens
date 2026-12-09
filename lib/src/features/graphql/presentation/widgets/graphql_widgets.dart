@@ -140,19 +140,7 @@ class GraphQLOperationText extends StatelessWidget {
 }
 
 /// One line describing a GraphQL result, such as `Partial: data with 1 error`.
-String graphqlStatusText(GraphQLResult result) {
-  final n = result.errors.length;
-  final errors = '$n error${n == 1 ? '' : 's'}';
-  return switch (result.status) {
-    GraphQLStatus.success => 'Success: data, no errors',
-    GraphQLStatus.partial => 'Partial: data with $errors',
-    GraphQLStatus.error => 'Error: $errors, no data',
-    GraphQLStatus.none => 'No data or errors in the body',
-    GraphQLStatus.invalid =>
-      'Not a GraphQL response: the body is not a JSON object, '
-          'so dio_graphql throws',
-  };
-}
+String graphqlStatusText(GraphQLResult result) => result.summary;
 
 /// The GraphQL box of the Overview tab: operation, result, error codes,
 /// uploads, attempt, custom key names and how it was recognised.
@@ -219,18 +207,24 @@ class GraphQLOverviewBox extends StatelessWidget {
 }
 
 /// The GraphQL parts of the Request tab: document, variables and uploads; null
-/// when the captured body or URL carries no readable document.
-List<Widget>? graphqlRequestSections(RequestDetailEntity request) {
+/// when the captured body or URL carries no readable document. [copy] is the
+/// request as the clipboard may see it (variables masked for it).
+List<Widget>? graphqlRequestSections(
+  RequestDetailEntity request, {
+  RequestDetailEntity? copy,
+}) {
   final info = request.graphql;
   if (info == null) return null;
-  final payload = GraphQLPayload.read(
-    uri: request.uri,
-    body: request.requestBody,
-    contentType: request.requestContentType,
+  GraphQLPayload? read(RequestDetailEntity r) => GraphQLPayload.read(
+    uri: r.uri,
+    body: r.requestBody,
+    contentType: r.requestContentType,
     keys: info.keys,
   );
+  final payload = read(request);
   if (payload == null) return null;
   final variables = payload.variables;
+  final copyVariables = copy == null ? null : read(copy)?.variables;
   return [
     _Labelled(
       label: 'Document',
@@ -245,6 +239,7 @@ List<Widget>? graphqlRequestSections(RequestDetailEntity request) {
           ? const _Muted('No variables.')
           : BodyView(
               body: variables,
+              copyBody: copyVariables,
               contentType: 'application/json',
               emptyLabel: 'No variables.',
             ),

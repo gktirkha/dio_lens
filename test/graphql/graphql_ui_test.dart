@@ -220,6 +220,34 @@ void main() {
       expect(find.text('BODY'), findsNothing);
     });
 
+    testWidgets('Request: redacted variables are masked on screen', (t) async {
+      final r = gqlRequest(responseBody: _partial);
+      final body = r.requestBody! as Map;
+      final secret = r.copyWith(
+        requestBody: {
+          ...body,
+          'variables': {
+            'input': {'password': 'hunter2'},
+          },
+        },
+      );
+      await pump(t, RequestTab(request: secret));
+      expect(find.textContaining('hunter2', findRichText: true), findsNothing);
+      expect(
+        find.textContaining('[REDACTED]', findRichText: true),
+        findsWidgets,
+      );
+
+      await pump(
+        t,
+        RequestTab(
+          request: secret,
+          settings: const DioLensSettings(redactionTargets: {}),
+        ),
+      );
+      expect(find.textContaining('hunter2', findRichText: true), findsWidgets);
+    });
+
     testWidgets('Response: status, errors, data', (t) async {
       await pump(t, ResponseTab(request: gqlRequest(responseBody: _partial)));
       expect(find.text('Partial ×2'), findsOneWidget);

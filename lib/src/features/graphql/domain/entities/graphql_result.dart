@@ -66,6 +66,27 @@ class GraphQLErrorEntity {
 
   /// [path] joined with dots, such as `viewer.plan`; null when there is none.
   String? get pathText => path?.join('.');
+
+  /// `[CODE] message (path: a.b, at 2:3)`, for logs and reports.
+  String get oneLine {
+    final where = [
+      if (pathText case final p?) 'path: $p',
+      for (final l in locations) 'at ${l.line}:${l.column}',
+    ];
+    return '${code == null ? '' : '[$code] '}$message'
+        '${where.isEmpty ? '' : ' (${where.join(', ')})'}';
+  }
+
+  /// Message, code, path and locations as JSON, for exports.
+  Map<String, Object?> toReport() => {
+    'message': message,
+    'code': ?code,
+    'path': ?path,
+    if (locations.isNotEmpty)
+      'locations': [
+        for (final l in locations) {'line': l.line, 'column': l.column},
+      ],
+  };
 }
 
 /// A GraphQL response read with the endpoint's key names.
@@ -133,6 +154,21 @@ class GraphQLResult {
 
   /// The response's `extensions`.
   final Map<String, dynamic>? extensions;
+
+  /// The outcome in words, such as `Partial: data with 1 error`.
+  String get summary {
+    final n = errors.length;
+    final count = '$n error${n == 1 ? '' : 's'}';
+    return switch (status) {
+      GraphQLStatus.success => 'Success: data, no errors',
+      GraphQLStatus.partial => 'Partial: data with $count',
+      GraphQLStatus.error => 'Error: $count, no data',
+      GraphQLStatus.none => 'No data or errors in the body',
+      GraphQLStatus.invalid =>
+        'Not a GraphQL response: the body is not a JSON object, '
+            'so dio_graphql throws',
+    };
+  }
 
   static Map<dynamic, dynamic>? _decodeObject(String text) {
     if (text.isEmpty) return null;

@@ -1,3 +1,4 @@
+import '../../../graphql/domain/utils/graphql_variable_redactor.dart';
 import '../../../request_detail/domain/entities/request_detail_entity.dart';
 import '../entities/dio_lens_settings.dart';
 import '../enums/dio_lens_redaction_target.dart';
@@ -8,8 +9,8 @@ abstract final class RequestRedactor {
   /// Replaces masked header and query values.
   static const String mask = '[REDACTED]';
 
-  /// The request with redacted headers and query values masked for [target]
-  /// (the UI by default).
+  /// The request with redacted headers, query values and GraphQL variables
+  /// masked for [target] (the UI by default).
   static RequestDetailEntity redact(
     RequestDetailEntity request,
     DioLensSettings settings, {
@@ -29,16 +30,61 @@ abstract final class RequestRedactor {
                 if (pair.isNotEmpty) _maskPair(pair, settings, target),
             ].join('&'),
           );
-    final simulation = request.simulation;
+    final variablesMasked = redactVariables(request, settings, target: target);
+    final simulation = variablesMasked.simulation;
     final sent = simulation?.sentAs;
-    return request.copyWith(
+    return variablesMasked.copyWith(
       requestHeaders: headers(request.requestHeaders),
       responseHeaders: headers(request.responseHeaders),
-      uri: url(request.uri),
+      uri: url(variablesMasked.uri),
       simulation: sent == null
           ? simulation
           : simulation!.withSentAs(
               sent.copyWith(uri: url(sent.uri), headers: headers(sent.headers)),
+            ),
+    );
+  }
+
+  /// The request with only its GraphQL variables masked for [target], in the
+  /// body, the URL and the body a simulation sent instead; the same request
+  /// when it is not GraphQL or nothing matched.
+  static RequestDetailEntity redactVariables(
+    RequestDetailEntity request,
+    DioLensSettings settings, {
+    DioLensRedactionTarget target = DioLensRedactionTarget.ui,
+  }) {
+    final keys = request.graphql?.keys;
+    if (keys == null ||
+        !settings.redactionTargets.contains(target) ||
+        settings.redactedVariables.isEmpty) {
+      return request;
+    }
+    bool isRedacted(String name) =>
+        settings.isVariableRedacted(name, target: target);
+    Object? body(Object? b) => GraphQLVariableRedactor.body(
+      b,
+      keys: keys,
+      isRedacted: isRedacted,
+      mask: mask,
+    );
+    Uri url(Uri u) => GraphQLVariableRedactor.uri(
+      u,
+      keys: keys,
+      isRedacted: isRedacted,
+      mask: mask,
+    );
+    final simulation = request.simulation;
+    final sent = simulation?.sentAs;
+    return request.copyWith(
+      requestBody: body(request.requestBody),
+      uri: url(request.uri),
+      simulation: sent == null
+          ? simulation
+          : simulation!.withSentAs(
+              sent.copyWith(
+                uri: url(sent.uri),
+                body: sent.bodyReplaced ? body(sent.body) : sent.body,
+              ),
             ),
     );
   }

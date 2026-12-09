@@ -99,6 +99,27 @@ abstract final class ExportBuilder {
       if (r.state == RequestState.pending) 'comment': 'Pending',
       if (r.state == RequestState.failed)
         '_error': '${r.errorLabel ?? 'unknown'}: ${r.errorMessage ?? ''}',
+      '_graphql': ?_graphql(r),
+    };
+  }
+
+  /// The custom `_graphql` field: the operation and, once answered, its
+  /// result and errors; null for other requests.
+  static Map<String, Object?>? _graphql(RequestDetailEntity r) {
+    final info = r.graphql;
+    if (info == null) return null;
+    final result = r.graphqlResult;
+    return {
+      'operation': info.label,
+      'type': info.type,
+      'name': ?info.name,
+      if (info.retries > 0) 'retry': info.retries,
+      if (info.hasUploads) 'uploads': true,
+      if (result != null) ...{
+        'result': result.status.name,
+        if (result.errors.isNotEmpty)
+          'errors': [for (final e in result.errors) e.toReport()],
+      },
     };
   }
 

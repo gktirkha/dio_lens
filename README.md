@@ -199,6 +199,7 @@ DioLens.init(
 | `redactionTargets`     | all four                                             | Where listed headers and query parameters are masked; see [Redaction](#redaction). |
 | `redactedHeaders`      | `authorization`, `cookie`, `set-cookie`, `x-api-key` | Header names to mask, case-insensitive.                                               |
 | `redactedQueryParams`  | `token`, `apikey`, `password`                        | Query parameter names to mask, case-insensitive.                                      |
+| `redactedVariables`    | `password`, `token`, `secret`                        | GraphQL variable names to mask at any depth, case-insensitive.                        |
 | `deleteConfirmation`   | `{all}`                                              | Deletes that ask first: `single` (one request), `all` (Clear all), both or neither.   |
 | `themeMode`            | `system`                                             | Dio Lens theme: light, dark or system (follows the device).                           |
 
@@ -230,9 +231,9 @@ await DioLens.resetSettings(); // Back to the values passed to init.
 
 ## Redaction
 
-Values of the headers and query parameters in `redactedHeaders` and
-`redactedQueryParams` are masked in the places listed in `redactionTargets`,
-any combination of:
+Values of the headers, query parameters and GraphQL variables in
+`redactedHeaders`, `redactedQueryParams` and `redactedVariables` are masked in
+the places listed in `redactionTargets`, any combination of:
 
 - **`ui`**: everything shown on screen (the request list and every detail
   tab).
@@ -242,6 +243,11 @@ any combination of:
   `onShare`.
 
 All four are on by default; an empty set turns redaction off.
+
+GraphQL variables are matched by name at any depth (`input.password` too),
+wherever the request carries them: a JSON body, JSON sent as text, form fields,
+the `operations` part of a multipart upload, and the `variables` URL
+parameter of a GET.
 
 ```dart
 DioLens.init(

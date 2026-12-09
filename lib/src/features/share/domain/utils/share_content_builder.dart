@@ -38,6 +38,23 @@ abstract final class ShareContentBuilder {
     _field(out, 'Request size', FormatUtils.bytes(r.requestSize));
     _field(out, 'Response size', FormatUtils.bytes(r.responseSize));
 
+    if (r.graphql case final info?) {
+      _section(out, 'GraphQL');
+      _field(out, 'Operation', info.label);
+      if (info.retries > 0) _field(out, 'Attempt', 'Retry #${info.retries}');
+      if (r.graphqlResult case final result?) {
+        _field(out, 'Result', result.summary);
+        if (result.errors.isNotEmpty) {
+          out
+            ..writeln()
+            ..writeln('-- Errors --');
+          for (final e in result.errors) {
+            out.writeln('- ${e.oneLine}');
+          }
+        }
+      }
+    }
+
     _section(out, 'Request');
     _field(out, 'Content-Type', r.requestContentType ?? '—');
     _pairs(out, 'Headers', r.requestHeaders.entries);
@@ -75,7 +92,7 @@ abstract final class ShareContentBuilder {
     out.writeln(r.curl);
 
     return DioLensShareContent(
-      subject: '${r.method} ${r.path} · $status',
+      subject: '${r.method} ${r.graphql?.label ?? r.path} · $status',
       text: out.toString().trimRight(),
     );
   }

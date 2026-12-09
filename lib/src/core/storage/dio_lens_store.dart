@@ -236,6 +236,7 @@ class DioLensStore {
       redactionTargets: initial.redactionTargets,
       redactedHeaders: initial.redactedHeaders,
       redactedQueryParams: initial.redactedQueryParams,
+      redactedVariables: initial.redactedVariables,
     );
   }
 

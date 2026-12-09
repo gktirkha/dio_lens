@@ -10,6 +10,7 @@ import '../../graphql/domain/entities/graphql_payload.dart';
 import '../../graphql/domain/entities/graphql_result.dart';
 import '../../graphql/domain/utils/graphql_detector.dart';
 import '../../graphql/domain/utils/graphql_document.dart';
+import '../../graphql/domain/utils/graphql_variable_redactor.dart';
 import '../../settings/domain/entities/dio_lens_settings.dart';
 import '../../settings/domain/enums/dio_lens_redaction_target.dart';
 import '../../settings/domain/utils/request_redactor.dart';
@@ -49,7 +50,7 @@ class DioLensConsoleLogger {
         'REQUEST',
         '${options.method}${_operation(graphql, retries: true)} ',
       ),
-      text: _maskUrl(options.uri, dioSettings),
+      text: _maskUrl(options.uri, dioSettings, graphql),
     );
 
     if (_settings.requestHeader) {
@@ -61,6 +62,17 @@ class DioLensConsoleLogger {
               target: DioLensRedactionTarget.console,
             )
             ? RequestRedactor.mask
+            : graphql != null &&
+                  key == graphql.keys.variables &&
+                  value is String
+            ? GraphQLVariableRedactor.variablesText(
+                value,
+                isRedacted: (name) => dioSettings.isVariableRedacted(
+                  name,
+                  target: DioLensRedactionTarget.console,
+                ),
+                mask: RequestRedactor.mask,
+              )
             : value;
       });
       if (queryParams.isNotEmpty) {
@@ -167,9 +179,9 @@ class DioLensConsoleLogger {
     _printBoxed(
       header: _withState(
         'RESPONSE',
-        '${_simulated(response.requestOptions)}${response.requestOptions.method}${_operation(graphql)} ║ Status: ${response.statusCode} ${response.statusMessage ?? ''}  ║ Time: ${_calculateTimeDifference(response.requestOptions.extra)} ms',
+        '${_simulated(response.requestOptions)}${response.requestOptions.method}${_operation(graphql)} ║ Status: ${response.statusCode} ${response.statusMessage ?? ''}${_graphqlResult(graphql, response.data)}  ║ Time: ${_calculateTimeDifference(response.requestOptions.extra)} ms',
       ),
-      text: _maskUrl(response.requestOptions.uri, dioSettings),
+      text: _maskUrl(response.requestOptions.uri, dioSettings, graphql),
     );
 
     if (_settings.responseHeader) {
@@ -211,9 +223,9 @@ class DioLensConsoleLogger {
       _printBoxed(
         header: _withState(
           'ERROR',
-          '${_simulated(err.requestOptions)}DioError$operation ║ Status: ${response?.statusCode} ${response?.statusMessage ?? ''} ║ Time: ${_calculateTimeDifference(err.requestOptions.extra)} ms',
+          '${_simulated(err.requestOptions)}DioError$operation ║ Status: ${response?.statusCode} ${response?.statusMessage ?? ''}${_graphqlResult(graphql, response?.data)} ║ Time: ${_calculateTimeDifference(err.requestOptions.extra)} ms',
         ),
-        text: uri == null ? null : _maskUrl(uri, dioSettings),
+        text: uri == null ? null : _maskUrl(uri, dioSettings, graphql),
       );
 
       if (response?.data != null && _settings.responseBody) {
@@ -323,7 +335,18 @@ class DioLensConsoleLogger {
     logPrint('╟ operation: ${graphql.label}');
     final variables = payload.variables;
     if (variables != null && variables.isNotEmpty) {
-      _printJsonKV('variables', _redactMap(variables, settings));
+      final masked = GraphQLVariableRedactor.variables(
+        variables,
+        isRedacted: (name) => settings.isVariableRedacted(
+          name,
+          target: DioLensRedactionTarget.console,
+        ),
+        mask: RequestRedactor.mask,
+      );
+      _printJsonKV(
+        'variables',
+        _redactMap(masked! as Map<dynamic, dynamic>, settings),
+      );
     }
     for (final upload in payload.uploads) {
       final size = upload.size == null
@@ -337,6 +360,28 @@ class DioLensConsoleLogger {
       _printBlock(line);
     }
     _printLine('╚');
+  }
+
+  /// ` · PARTIAL (1 error: BAD_USER_INPUT at addTags)` after the status when
+  /// a GraphQL answer has errors or is not GraphQL; empty otherwise.
+  static String _graphqlResult(GraphQLInfoEntity? graphql, Object? body) {
+    if (graphql == null) return '';
+    final result = GraphQLResult.read(body, keys: graphql.keys);
+    if (result == null) return '';
+    final label = switch (result.status) {
+      GraphQLStatus.partial => 'PARTIAL',
+      GraphQLStatus.error => 'GQL ERROR',
+      GraphQLStatus.invalid => 'NOT GQL',
+      GraphQLStatus.none => 'NO DATA',
+      GraphQLStatus.success => null,
+    };
+    if (label == null) return '';
+    final errors = result.errors;
+    if (errors.isEmpty) return ' · $label';
+    final first = errors.first;
+    final where = first.pathText == null ? '' : ' at ${first.pathText}';
+    final count = '${errors.length} error${errors.length == 1 ? '' : 's'}';
+    return ' · $label ($count: ${first.code ?? first.message}$where)';
   }
 
   /// The response's GraphQL errors, one per line with its code, path and
@@ -379,9 +424,25 @@ class DioLensConsoleLogger {
     ];
   }
 
-  /// [uri] with the values of redacted query parameters masked.
-  String _maskUrl(Uri uri, DioLensSettings settings) {
+  /// [uri] with the values of redacted query parameters, and of redacted
+  /// variables in a GraphQL `variables` parameter, masked.
+  String _maskUrl(
+    Uri uri,
+    DioLensSettings settings, [
+    GraphQLInfoEntity? graphql,
+  ]) {
     if (!uri.hasQuery || uri.query.isEmpty) return uri.toString();
+    if (graphql != null) {
+      uri = GraphQLVariableRedactor.uri(
+        uri,
+        keys: graphql.keys,
+        isRedacted: (name) => settings.isVariableRedacted(
+          name,
+          target: DioLensRedactionTarget.console,
+        ),
+        mask: RequestRedactor.mask,
+      );
+    }
     final pairs = uri.query.split('&').map((pair) {
       final i = pair.indexOf('=');
       final key = Uri.decodeQueryComponent(i < 0 ? pair : pair.substring(0, i));

@@ -94,6 +94,8 @@ class RequestSimulationEntity {
   );
 }
 
+const Object _keep = Object();
+
 /// The request as it actually went out after a rule changed it.
 @immutable
 class RequestSentAsEntity {
@@ -158,16 +160,19 @@ class RequestSentAsEntity {
   };
 
   /// A copy with [uri] and [headers] replaced (to mask values).
-  RequestSentAsEntity copyWith({Uri? uri, Map<String, String>? headers}) =>
-      RequestSentAsEntity(
-        method: method,
-        uri: uri ?? this.uri,
-        headers: headers ?? this.headers,
-        body: body,
-        contentType: contentType,
-        bodyReplaced: bodyReplaced,
-        changes: changes,
-      );
+  RequestSentAsEntity copyWith({
+    Uri? uri,
+    Map<String, String>? headers,
+    Object? body = _keep,
+  }) => RequestSentAsEntity(
+    method: method,
+    uri: uri ?? this.uri,
+    headers: headers ?? this.headers,
+    body: identical(body, _keep) ? this.body : body,
+    contentType: contentType,
+    bodyReplaced: bodyReplaced,
+    changes: changes,
+  );
 
   @override
   bool operator ==(Object other) =>

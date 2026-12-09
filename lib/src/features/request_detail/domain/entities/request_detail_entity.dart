@@ -160,15 +160,29 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
 
   /// Equivalent `curl` command, one option per line.
   String get curl {
-    final parts = <String>["curl -X $method '$uri'"];
-    requestHeaders.forEach((k, v) => parts.add("-H '$k: $v'"));
     final body = requestBody;
-    if (body != null) {
-      final isForm =
-          (requestContentType ?? '').toLowerCase().contains(
-            'x-www-form-urlencoded',
-          ) &&
-          body is Map;
+    final type = (requestContentType ?? '').toLowerCase();
+    final multipart = type.startsWith('multipart/') && body is Map;
+    final parts = <String>['curl -X $method ${_shell('$uri')}'];
+    requestHeaders.forEach((k, v) {
+      // curl writes its own multipart Content-Type, with a new boundary.
+      if (multipart && k.toLowerCase() == 'content-type') return;
+      parts.add('-H ${_shell('$k: $v')}');
+    });
+    if (multipart) {
+      for (final e in body.entries) {
+        // Files are captured as `name (n bytes)`; curl reads them by name.
+        final file = hasFileUpload
+            ? _fileSummary.firstMatch('${e.value}')
+            : null;
+        parts.add(
+          file == null
+              ? '-F ${_shell('${e.key}=${e.value}')}'
+              : '-F ${_shell('${e.key}=@${file.group(1)}')}',
+        );
+      }
+    } else if (body != null) {
+      final isForm = type.contains('x-www-form-urlencoded') && body is Map;
       final encoded = isForm
           ? body.entries
                 .map(
@@ -180,10 +194,15 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
           : body is String
           ? body
           : jsonEncode(body);
-      parts.add("-d '$encoded'");
+      parts.add('-d ${_shell(encoded)}');
     }
     return parts.join(' \\\n  ');
   }
+
+  static final _fileSummary = RegExp(r'^(.*) \(\d+ bytes\)$');
+
+  /// [text] in single quotes for a POSIX shell, its own quotes escaped.
+  static String _shell(String text) => "'${text.replaceAll("'", r"'\''")}'";
 
   static ({String key, String value}) _decodePair(String pair) {
     final i = pair.indexOf('=');

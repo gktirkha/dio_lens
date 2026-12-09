@@ -217,6 +217,11 @@ class _SettingsBody extends StatelessWidget {
           description: keys(s.redactedQueryParams),
           control: const SizedBox.shrink(),
         ),
+        SettingsRow(
+          title: 'GraphQL variables to redact',
+          description: keys(s.redactedVariables),
+          control: const SizedBox.shrink(),
+        ),
       ],
     ];
   }
@@ -517,7 +522,8 @@ class _SettingsBody extends StatelessWidget {
               SettingsRow(
                 title: 'Redact sensitive values',
                 description:
-                    'Where listed headers and query params are masked; '
+                    'Where listed headers, query params and GraphQL variables '
+                    'are masked; '
                     'External is exports and shared reports',
                 stacked: true,
                 control: Column(
@@ -568,6 +574,13 @@ class _SettingsBody extends StatelessWidget {
                   hint: 'token, apikey, password',
                   onChanged: (keys) =>
                       onChanged((s) => s.copyWith(redactedQueryParams: keys)),
+                ),
+                SettingsKeyListField(
+                  label: 'GraphQL variables to redact',
+                  keys: s.redactedVariables,
+                  hint: 'password, token, secret',
+                  onChanged: (keys) =>
+                      onChanged((s) => s.copyWith(redactedVariables: keys)),
                 ),
               ],
             ],
