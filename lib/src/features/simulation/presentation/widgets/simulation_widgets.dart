@@ -779,3 +779,142 @@ String _decode(String part) {
     return part;
   }
 }
+
+/// Top of the Response tab for a simulated request: says whether the response
+/// was made up or came from the server through the rule, and what the rule
+/// changed in it.
+class SimulatedResponseBanner extends StatelessWidget {
+  /// Creates the banner.
+  const SimulatedResponseBanner({
+    super.key,
+    required this.simulation,
+    this.onOpenRule,
+  });
+
+  /// What was recorded when the rule fired.
+  final RequestSimulationEntity simulation;
+
+  /// Opens the rule; null hides the link.
+  final VoidCallback? onOpenRule;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DioLensTheme.of(context);
+    final behavior = DioLensSimulationBehavior.values
+        .where((b) => b.name == simulation.behavior)
+        .firstOrNull;
+    final (title, detail) = switch (behavior) {
+      DioLensSimulationBehavior.realResponse => (
+        'Real response, through a rule',
+        'From the server; the rule may change its status, headers or timing',
+      ),
+      DioLensSimulationBehavior.networkFailure => (
+        'Simulated network failure',
+        "The server wasn't called",
+      ),
+      DioLensSimulationBehavior.malformedBody => (
+        'Simulated malformed body',
+        'The body was broken on purpose',
+      ),
+      DioLensSimulationBehavior.httpError => (
+        'Simulated HTTP error',
+        "Made up by the rule; the server wasn't called",
+      ),
+      DioLensSimulationBehavior.mockResponse || null => (
+        'Simulated response',
+        "Made up by the rule; the server wasn't called",
+      ),
+    };
+    final mono = theme.monoTextStyle.copyWith(fontSize: 12, color: theme.text);
+    return Semantics(
+      container: true,
+      label: '$title by ${simulation.ruleName}',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: theme.simulationBackground,
+          border: Border.all(color: theme.simulation.withValues(alpha: 0.5)),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(
+                    Icons.science_outlined,
+                    size: 16,
+                    color: theme.simulation,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: theme.simulation,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const SimulationTag(short: true),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              detail,
+              style: TextStyle(fontSize: 12, color: theme.textMuted),
+            ),
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: onOpenRule,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Rule ',
+                      style: TextStyle(color: theme.textMuted),
+                    ),
+                    TextSpan(
+                      text: simulation.ruleName,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: theme.text,
+                        decoration: onOpenRule == null
+                            ? null
+                            : TextDecoration.underline,
+                        decorationColor: theme.textFaint,
+                      ),
+                    ),
+                    if (simulation.effect.isNotEmpty)
+                      TextSpan(
+                        text: ' · ${simulation.effect}',
+                        style: TextStyle(color: theme.textMuted),
+                      ),
+                  ],
+                ),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            if (simulation.headerChanges.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              for (final c in simulation.headerChanges)
+                Text(
+                  c,
+                  textDirection: TextDirection.ltr,
+                  style: mono.copyWith(
+                    color: c.startsWith('−') ? theme.danger : theme.accent,
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

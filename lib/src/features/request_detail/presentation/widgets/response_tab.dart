@@ -7,6 +7,8 @@ import '../../../../core/enums/request_state.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/enums/dio_lens_redaction_target.dart';
+import '../../../settings/domain/utils/request_redactor.dart';
+import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 import '../../domain/entities/request_detail_entity.dart';
 import '../../../../core/utils/format_utils.dart';
 import '../../../graphql/domain/entities/graphql_info_entity.dart';
@@ -26,7 +28,11 @@ class ResponseTab extends StatelessWidget {
     super.key,
     required this.request,
     this.settings = const DioLensSettings(),
+    this.onOpenRule,
   });
+
+  /// Opens the simulation rule that changed the response.
+  final VoidCallback? onOpenRule;
 
   /// The request shown.
   final RequestDetailEntity request;
@@ -49,6 +55,17 @@ class ResponseTab extends StatelessWidget {
       ],
       RequestState.completed => _completed(),
     };
+
+    // Simulated: say so before anything else, whatever the state.
+    final simulation = request.simulation == null
+        ? null
+        : RequestRedactor.redact(request, settings).simulation;
+    if (simulation != null && request.state != RequestState.pending) {
+      sections.insert(
+        0,
+        SimulatedResponseBanner(simulation: simulation, onOpenRule: onOpenRule),
+      );
+    }
 
     return ListView.separated(
       padding: const EdgeInsets.all(16),

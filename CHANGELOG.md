@@ -17,6 +17,10 @@
 - **Fix: replays of simulated requests.** Replaying a request a rule had
   changed no longer marks the replay "Simulated" when the rule is off; a
   replay is marked only when a rule fires on it.
+- **Simulated responses are marked on the Response tab.** A banner at the
+  top says whether the response was made up or came from the server
+  through a rule, names the rule (tap to open it) and lists the response
+  header changes.
 - **Detail header.** The operation (or path) and URL now start at the same
   left edge as the duration and size, not after the back button.
 - **Example.** An HTTP (simulated) section shows a mock response with a

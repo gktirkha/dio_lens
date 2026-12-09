@@ -339,7 +339,11 @@ class _DetailBody extends StatelessWidget {
                   ),
                 ),
                 KeepAlivePage(
-                  child: ResponseTab(request: request, settings: settings),
+                  child: ResponseTab(
+                    request: request,
+                    settings: settings,
+                    onOpenRule: onOpenRule,
+                  ),
                 ),
               ],
             ),
