@@ -593,9 +593,13 @@ class SimulationOverviewBox extends StatelessWidget {
                         row(
                           'Sent as',
                           Text(
-                            '${sent.method} ${sent.uri}',
+                            '${sent.method} ${readableUri(sent.uri)}',
                             textDirection: TextDirection.ltr,
                             style: mono,
+                            // A GraphQL document in the URL is long; the
+                            // sent request has it in full.
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         for (final c in sent.changes)
@@ -745,5 +749,25 @@ class SimulationCollapsible extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// [uri] with its query decoded, e.g. `?query=query User($id: ID!) {…}`
+/// rather than `?query=query+User%28%24id…`.
+String readableUri(Uri uri) {
+  if (!uri.hasQuery) return '$uri';
+  final base = uri.replace(query: '').toString();
+  final query = [for (final part in uri.query.split('&')) _decode(part)]
+      .join('&');
+  return '${base.endsWith('?') ? base : '$base?'}$query';
+}
+
+String _decode(String part) {
+  try {
+    return Uri.decodeQueryComponent(part);
+  } on FormatException {
+    return part;
+  } on ArgumentError {
+    return part;
   }
 }

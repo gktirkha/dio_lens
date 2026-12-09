@@ -5,10 +5,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/utils/format_utils.dart';
+import '../../graphql/data/graphql_request_reader.dart';
 import '../../graphql/domain/entities/graphql_info_entity.dart';
 import '../../graphql/domain/entities/graphql_payload.dart';
 import '../../graphql/domain/entities/graphql_result.dart';
-import '../../graphql/domain/utils/graphql_detector.dart';
 import '../../graphql/domain/utils/graphql_document.dart';
 import '../../graphql/domain/utils/graphql_variable_redactor.dart';
 import '../../settings/domain/entities/dio_lens_settings.dart';
@@ -277,44 +277,14 @@ class DioLensConsoleLogger {
   /// The GraphQL info of a request, from dio_graphql's extras or its body;
   /// null when it is not GraphQL.
   static GraphQLInfoEntity? _graphql(RequestOptions options) =>
-      GraphQLDetector.detect(
-        extra: options.extra,
-        uri: options.uri,
-        body: _detectableBody(options.data),
-        contentType: _contentType(options),
-      );
+      GraphQLRequestReader.info(options);
 
   /// The GraphQL document, variables and uploads a request sent; null when
   /// its body cannot be read.
   static GraphQLPayload? _payload(
     RequestOptions options,
     GraphQLInfoEntity graphql,
-  ) => GraphQLPayload.read(
-    uri: options.uri,
-    body: _detectableBody(options.data),
-    contentType: _contentType(options),
-    keys: graphql.keys,
-  );
-
-  /// The request body as Dio Lens captures it: form data as its fields and
-  /// `name (n bytes)` file summaries.
-  static Object? _detectableBody(Object? data) => switch (data) {
-    final FormData form => <String, dynamic>{
-      for (final field in form.fields) field.key: field.value,
-      for (final file in form.files)
-        file.key:
-            '${file.value.filename ?? 'file'} (${file.value.length} bytes)',
-    },
-    final Map<dynamic, dynamic> map => map,
-    final String text => text,
-    _ => null,
-  };
-
-  static String? _contentType(RequestOptions options) =>
-      options.data is FormData
-      ? Headers.multipartFormDataContentType
-      : options.contentType ??
-            options.headers[Headers.contentTypeHeader]?.toString();
+  ) => GraphQLRequestReader.payload(options, keys: graphql.keys);
 
   /// ` ║ query Users`, with ` ║ retry #1` when [retries] and it was resent;
   /// empty when the request is not GraphQL.

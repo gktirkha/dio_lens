@@ -159,6 +159,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       request.uri,
       ignorePause: true,
       client: request.clientName,
+      operation: switch (request.graphql) {
+        final g? => (type: g.type, name: g.name),
+        null => null,
+      },
     );
     showSimulationEditor(
       context,
@@ -181,6 +185,10 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       request.uri,
       ignorePause: true,
       client: request.clientName,
+      operation: switch (request.graphql) {
+        final g? => (type: g.type, name: g.name),
+        null => null,
+      },
     );
     final recorded = request.simulation;
     return _DetailBody(

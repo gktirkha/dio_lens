@@ -108,6 +108,10 @@ class DioLensRuntime {
         q,
         target: DioLensRedactionTarget.external,
       ),
+      redactVariable: (v) => store.settings.value.isVariableRedacted(
+        v,
+        target: DioLensRedactionTarget.external,
+      ),
       settings: () => store.settings.value,
     ),
   );

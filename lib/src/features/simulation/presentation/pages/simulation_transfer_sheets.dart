@@ -603,6 +603,9 @@ class _SimulationImportSheetState extends State<SimulationImportSheet> {
           if (!_fromFile) ...[
             const SimulationFieldLabel('Exported JSON'),
             TextField(
+              autocorrect: false,
+              smartQuotesType: SmartQuotesType.disabled,
+              smartDashesType: SmartDashesType.disabled,
               controller: _text,
               minLines: 7,
               maxLines: 12,
@@ -792,6 +795,9 @@ class _SimulationImportSheetState extends State<SimulationImportSheet> {
                     if (_replaceHost.contains(host)) ...[
                       const SizedBox(height: 6),
                       TextField(
+                        autocorrect: false,
+                        smartQuotesType: SmartQuotesType.disabled,
+                        smartDashesType: SmartDashesType.disabled,
                         controller: _hostTo[host],
                         keyboardType: TextInputType.url,
                         textDirection: TextDirection.ltr,

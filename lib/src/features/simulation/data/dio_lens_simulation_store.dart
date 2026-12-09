@@ -114,19 +114,27 @@ class DioLensSimulationStore {
   }
 
   /// The enabled rule that wins for a request with [method] and [uri]: the
-  /// most specific, then the newest. Null when none matches, or when paused
-  /// (unless [ignorePause]).
+  /// most specific, then the newest. [operation] is the request's GraphQL
+  /// operation, null when it is not GraphQL. Null when none matches, or when
+  /// paused (unless [ignorePause]).
   DioLensSimulationRule? ruleFor(
     String method,
     Uri uri, {
     bool ignorePause = false,
     String? client,
+    DioLensGraphQLOperation? operation,
   }) {
     final s = _state.value;
     if (s.paused && !ignorePause) return null;
     DioLensSimulationRule? best;
     for (final rule in s.rules) {
-      if (!rule.enabled || !rule.match.matches(method, uri, client: client)) {
+      if (!rule.enabled ||
+          !rule.match.matches(
+            method,
+            uri,
+            client: client,
+            operation: operation,
+          )) {
         continue;
       }
       if (best == null || _beats(rule, best)) best = rule;
@@ -156,9 +164,14 @@ class DioLensSimulationStore {
   /// Picks the rule that fires for a request with [method] and [uri], and
   /// counts the hit. Null when simulation is off, nothing matches, or a
   /// percentage limit skipped this request.
-  DioLensSimulationRule? take(String method, Uri uri, {String? client}) {
+  DioLensSimulationRule? take(
+    String method,
+    Uri uri, {
+    String? client,
+    DioLensGraphQLOperation? operation,
+  }) {
     if (!isAllowed) return null;
-    final rule = ruleFor(method, uri, client: client);
+    final rule = ruleFor(method, uri, client: client, operation: operation);
     if (rule == null) return null;
     final limit = rule.limit;
     if (limit.mode == DioLensSimulationLimitMode.percent &&

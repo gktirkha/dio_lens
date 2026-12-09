@@ -97,25 +97,26 @@ class RequestFinishedBanner extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       MethodChip(method: request.method),
-                      const SizedBox(width: 6),
                       StatusBadge(
                         statusClass: request.statusClass,
                         statusCode: request.statusCode,
                       ),
-                      if (request.graphql != null) ...[
-                        const SizedBox(width: 6),
+                      if (request.graphql != null)
                         GraphQLTag(
                           status: graphqlStatus,
                           errorCount: request.graphqlResult?.errors.length ?? 0,
                         ),
-                      ],
-                      if (request.simulation case final simulation?) ...[
-                        const SizedBox(width: 6),
-                        SimulationTag(ruleName: simulation.ruleName),
-                      ],
+                      if (request.simulation case final simulation?)
+                        SimulationTag(
+                          short: true,
+                          ruleName: simulation.ruleName,
+                        ),
                     ],
                   ),
                   const SizedBox(height: 3),

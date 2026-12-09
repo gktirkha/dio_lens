@@ -167,6 +167,9 @@ List<String> simulationChips(DioLensSimulationRule rule) {
     case DioLensSimulationBehavior.malformedBody:
       final label = malformedBodyLabel(rule.malformedBody).chip;
       chips.add(status != null && status != 200 ? '$label · $status' : label);
+    case DioLensSimulationBehavior.mockResponse when rule.isGraphQL:
+      chips.add(graphqlOutcomeChip(rule));
+      if (status != null && status != 200) chips.add('$status');
     case DioLensSimulationBehavior.mockResponse:
       chips.add('Mock ${status ?? 200}');
     case DioLensSimulationBehavior.realResponse:
@@ -186,6 +189,13 @@ List<String> simulationChips(DioLensSimulationRule rule) {
     }
     if (rw.body != null) chips.add('Body');
     if (rw.method case final m? when m.isNotEmpty) chips.add(m);
+    if (rule.isGraphQL) {
+      for (final e in enabledEdits(rw.variables)) {
+        final name = e.name.trim();
+        chips.add(e.op == DioLensHeaderOp.remove ? '− \$$name' : '\$$name');
+      }
+      if (rw.sendAs case final a?) chips.add(a.label);
+    }
   }
   if (rule.delay case final delay?) chips.add('+${delayLabel(delay)}');
   if (chips.isEmpty) {
@@ -193,6 +203,17 @@ List<String> simulationChips(DioLensSimulationRule rule) {
     if (edits > 0) chips.add('$edits ${edits == 1 ? 'header' : 'headers'}');
   }
   return chips;
+}
+
+/// The outcome of a GraphQL mock response: `GQL data`, `GQL ERROR`,
+/// `GQL ERROR ×2` or `PARTIAL ×2`.
+String graphqlOutcomeChip(DioLensSimulationRule rule) {
+  final errors = rule.graphqlErrors
+      .where((e) => e.message.trim().isNotEmpty)
+      .length;
+  if (errors == 0) return 'GQL data';
+  final times = errors > 1 ? ' ×$errors' : '';
+  return rule.graphqlPartial ? 'PARTIAL$times' : 'GQL ERROR$times';
 }
 
 /// The header edits that apply: enabled, with a name.

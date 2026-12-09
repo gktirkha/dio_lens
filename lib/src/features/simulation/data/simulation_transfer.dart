@@ -126,19 +126,21 @@ abstract final class SimulationTransfer {
   }
 
   /// The JSON of one rule in an export: without hit counts, timestamps or
-  /// the source request; header and query values masked where [redactHeader]
-  /// or [redactQuery] say so; file contents only with [includeFiles].
+  /// the source request; header, query and GraphQL variable values masked
+  /// where [redactHeader], [redactQuery] or [redactVariable] say so; file
+  /// contents only with [includeFiles].
   static Map<String, dynamic> ruleJson(
     DioLensSimulationRule rule, {
     bool includeFiles = true,
     bool Function(String header)? redactHeader,
     bool Function(String param)? redactQuery,
+    bool Function(String variable)? redactVariable,
   }) {
     DioLensHeaderEdit mask(DioLensHeaderEdit e, bool Function(String)? test) =>
         test != null &&
             e.op != DioLensHeaderOp.remove &&
             e.value.isNotEmpty &&
-            test(e.name)
+            test(e.name.trim())
         ? e.copyWith(value: DioLensSimulationRule.redactedValue)
         : e;
     rule = rule.trimmed;
@@ -149,6 +151,9 @@ abstract final class SimulationTransfer {
       request: rule.request.copyWith(
         headers: [for (final e in rule.request.headers) mask(e, redactHeader)],
         query: [for (final e in rule.request.query) mask(e, redactQuery)],
+        variables: [
+          for (final e in rule.request.variables) mask(e, redactVariable),
+        ],
       ),
     );
     final json = masked.toJson(withBytes: includeFiles)
@@ -165,6 +170,7 @@ abstract final class SimulationTransfer {
     List<DioLensSimulationRule> rules, {
     required bool Function(String header) redactHeader,
     required bool Function(String param) redactQuery,
+    bool Function(String variable)? redactVariable,
   }) {
     var n = 0;
     bool counts(DioLensHeaderEdit e) =>
@@ -178,6 +184,11 @@ abstract final class SimulationTransfer {
       for (final e in r.request.query) {
         if (counts(e) && redactQuery(e.name)) n++;
       }
+      if (redactVariable != null) {
+        for (final e in r.request.variables) {
+          if (counts(e) && redactVariable(e.name.trim())) n++;
+        }
+      }
     }
     return n;
   }
@@ -189,6 +200,7 @@ abstract final class SimulationTransfer {
     bool includeFiles = true,
     bool Function(String header)? redactHeader,
     bool Function(String param)? redactQuery,
+    bool Function(String variable)? redactVariable,
     String? dioLensVersion,
   }) => const JsonEncoder.withIndent('  ').convert({
     'format': format,
@@ -202,6 +214,7 @@ abstract final class SimulationTransfer {
           includeFiles: includeFiles,
           redactHeader: redactHeader,
           redactQuery: redactQuery,
+          redactVariable: redactVariable,
         ),
     ],
   });

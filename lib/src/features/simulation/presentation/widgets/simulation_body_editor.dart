@@ -89,7 +89,9 @@ class _SimulationBodyEditorState extends State<SimulationBodyEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.segmented)
+        if (widget.types.length < 2)
+          const SizedBox.shrink()
+        else if (widget.segmented)
           SimulationSegmented<DioLensSimulatedBodyType>(
             options: widget.types,
             selected: type,
@@ -385,6 +387,9 @@ class _SimulationTextEditorState extends State<SimulationTextEditor> {
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
                         child: TextField(
+                          autocorrect: false,
+                          smartQuotesType: SmartQuotesType.disabled,
+                          smartDashesType: SmartDashesType.disabled,
                           controller: _text,
                           minLines: minLines,
                           maxLines: null,
@@ -770,6 +775,9 @@ class _SimulationFileSlotState extends State<SimulationFileSlot> {
         ),
         const SimulationFieldLabel('Content-Type'),
         TextField(
+          autocorrect: false,
+          smartQuotesType: SmartQuotesType.disabled,
+          smartDashesType: SmartDashesType.disabled,
           controller: _type,
           textDirection: TextDirection.ltr,
           style: theme.monoTextStyle.copyWith(fontSize: 13),
@@ -1097,6 +1105,9 @@ class _SimulationFormEditorState extends State<SimulationFormEditor> {
               ),
             ),
           TextField(
+            autocorrect: false,
+            smartQuotesType: SmartQuotesType.disabled,
+            smartDashesType: SmartDashesType.disabled,
             controller: _bulkText,
             minLines: 4,
             maxLines: 14,
@@ -1300,6 +1311,9 @@ class _FieldRowState extends State<_FieldRow> {
                 ),
                 Expanded(
                   child: TextField(
+                    autocorrect: false,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    smartDashesType: SmartDashesType.disabled,
                     controller: widget.row.key,
                     style: style,
                     textDirection: TextDirection.ltr,
@@ -1374,6 +1388,9 @@ class _FieldRowState extends State<_FieldRow> {
               child: f.isFile
                   ? _files(theme, canPick)
                   : TextField(
+                      autocorrect: false,
+                      smartQuotesType: SmartQuotesType.disabled,
+                      smartDashesType: SmartDashesType.disabled,
                       controller: widget.row.value,
                       style: style,
                       textDirection: TextDirection.ltr,
@@ -1388,6 +1405,9 @@ class _FieldRowState extends State<_FieldRow> {
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 12, top: 6),
                 child: TextField(
+                  autocorrect: false,
+                  smartQuotesType: SmartQuotesType.disabled,
+                  smartDashesType: SmartDashesType.disabled,
                   controller: widget.row.description,
                   style: TextStyle(fontSize: 12.5, color: theme.textMuted),
                   decoration: const InputDecoration(

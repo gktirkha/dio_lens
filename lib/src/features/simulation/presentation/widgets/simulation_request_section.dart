@@ -345,6 +345,9 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
                 children: [
                   const SimulationFieldLabel('Host'),
                   TextField(
+                    autocorrect: false,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    smartDashesType: SmartDashesType.disabled,
                     controller: _host,
                     keyboardType: TextInputType.url,
                     textDirection: TextDirection.ltr,
@@ -366,6 +369,9 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
                 children: [
                   const SimulationFieldLabel('Port'),
                   TextField(
+                    autocorrect: false,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    smartDashesType: SmartDashesType.disabled,
                     controller: _port,
                     keyboardType: TextInputType.number,
                     style: mono,
@@ -459,6 +465,9 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
       children: [
         SimulationFieldLabel(label),
         TextField(
+          autocorrect: false,
+          smartQuotesType: SmartQuotesType.disabled,
+          smartDashesType: SmartDashesType.disabled,
           controller: c,
           keyboardType: TextInputType.url,
           textDirection: TextDirection.ltr,
