@@ -28,7 +28,15 @@ sensitive values masked.
 - **Request detail** with Delete, Share, cURL and Replay buttons, and
   Overview, Request and Response tabs: collapsible
   JSON tree, raw view, form and text bodies, image previews, error details
-  with stack trace, copyable fields and a cURL command.
+  with stack trace, copyable fields and a cURL command. The raw view shows
+  `\n` inside strings as real line breaks; tap Copy for the exact JSON, or
+  long-press it for the version with line breaks.
+- **GraphQL**: requests are recognised from
+  `dio_graphql` request extras, or from
+  the request itself over any HTTP method, and get a GQL badge, the
+  operation name in the list, an All / HTTP / GQL switch, Document, Variables,
+  Data, Errors and Extensions sections, a GraphQL result summary, a GraphQL
+  operations panel in Stats, and masking of sensitive variables.
 - **Stats**: totals, success rate, average and p95 latency, status
   distribution, and the slowest, most-failing, largest and most-called
   endpoints and top hosts.

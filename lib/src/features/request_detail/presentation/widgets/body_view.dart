@@ -158,7 +158,7 @@ class _Toolbar extends StatelessWidget {
   /// What a tap on Copy copies.
   final String copyText;
 
-  /// What a double tap on Copy copies: the body with line breaks inside
+  /// What a long press on Copy copies: the body with line breaks inside
   /// strings shown as new lines. Ignored when it is the same as [copyText].
   final String? readableCopyText;
 
@@ -166,8 +166,15 @@ class _Toolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
     final readable = readableCopyText;
-    Widget copy = OutlinedButton.icon(
+    final copy = OutlinedButton.icon(
       onPressed: () => copyToClipboard(context, copyText, label: 'Body'),
+      onLongPress: readable == null || readable == copyText
+          ? null
+          : () => copyToClipboard(
+              context,
+              readable,
+              label: 'Body with line breaks',
+            ),
       icon: const Icon(Icons.content_copy_rounded, size: 13),
       label: const Text('Copy'),
       style: OutlinedButton.styleFrom(
@@ -182,21 +189,6 @@ class _Toolbar extends StatelessWidget {
             ?.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
       ),
     );
-    if (readable != null && readable != copyText) {
-      // A double tap wins over the button's tap, so a single tap waits for
-      // the double-tap window before copying.
-      copy = Tooltip(
-        message: 'Double-tap to copy with line breaks',
-        child: GestureDetector(
-          onDoubleTap: () => copyToClipboard(
-            context,
-            readable,
-            label: 'Body with line breaks',
-          ),
-          child: copy,
-        ),
-      );
-    }
     return Row(children: [leading, const Spacer(), copy]);
   }
 }

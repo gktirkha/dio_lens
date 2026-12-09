@@ -1,6 +1,5 @@
 import 'package:dio_lens/src/features/request_detail/presentation/widgets/body_view.dart';
 import 'package:dio_lens/src/theme/dio_lens_theme_scope.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,17 +67,16 @@ void main() {
     expect(raw, contains('{\n  deletePost'));
     expect(raw, isNot(contains(r'\n')));
 
-    // A tap copies the encoded JSON, once the double-tap window has passed.
+    // A tap copies the encoded JSON.
     await t.tap(find.text('Copy'));
-    await t.pump(kDoubleTapTimeout + const Duration(milliseconds: 10));
+    await t.pump();
     expect(copied, contains(r'{\n  deletePost'));
     expect(find.text('Body copied'), findsOneWidget);
 
-    // A double tap copies it with line breaks.
+    // A long press copies it with line breaks.
     copied = null;
-    await t.tap(find.text('Copy'));
-    await t.pump(const Duration(milliseconds: 50));
-    await t.tap(find.text('Copy'));
+    await t.pump(const Duration(seconds: 5));
+    await t.longPress(find.text('Copy'));
     await t.pump();
     expect(copied, contains('{\n  deletePost'));
     expect(copied, isNot(contains(r'\n')));
@@ -87,7 +85,7 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('no double tap when there is nothing to break', (t) async {
+  testWidgets('no long press when there is nothing to break', (t) async {
     await t.pumpWidget(
       const MaterialApp(
         home: DioLensThemeScope(
@@ -101,6 +99,12 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(Tooltip), findsNothing);
+    final button = t.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('Copy'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    );
+    expect(button.onLongPress, isNull);
   });
 }
