@@ -3,25 +3,28 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/widgets/dio_lens_icon_button.dart';
 import '../../../../core/widgets/dio_lens_refresh_indicator.dart';
 import '../../../../theme/dio_lens_theme.dart';
+import '../../domain/entities/request_stats_entity.dart';
 import '../controllers/stats_controller.dart';
-import '../models/stats_ranking.dart';
-import '../widgets/ranked_list.dart';
 import '../widgets/stats_panel.dart';
 
-/// Full list of one stats ranking.
+/// Full list of one stats panel, such as a ranking or the GraphQL operations.
 class StatsRankingPage extends StatelessWidget {
   /// Creates the page.
   const StatsRankingPage({
     super.key,
     required this.controller,
-    required this.ranking,
+    required this.title,
+    required this.content,
   });
 
   /// Provides the stats.
   final StatsController controller;
 
-  /// The ranking shown.
-  final StatsRanking ranking;
+  /// Page title.
+  final String title;
+
+  /// The full list for these stats; null when there is nothing to list.
+  final Widget? Function(RequestStatsEntity stats) content;
 
   @override
   Widget build(BuildContext context) {
@@ -33,12 +36,12 @@ class StatsRankingPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _RankingHeader(title: ranking.title),
+            _RankingHeader(title: title),
             Expanded(
               child: ListenableBuilder(
                 listenable: controller,
                 builder: (context, _) {
-                  final items = ranking.items(controller.stats);
+                  final list = content(controller.stats);
                   return DioLensRefreshIndicator(
                     onRefresh: controller.refresh,
                     child: ListView(
@@ -50,7 +53,7 @@ class StatsRankingPage extends StatelessWidget {
                         18,
                       ),
                       children: [
-                        if (items.isEmpty)
+                        if (list == null)
                           Padding(
                             padding: const EdgeInsets.only(top: 60),
                             child: Text(
@@ -63,7 +66,7 @@ class StatsRankingPage extends StatelessWidget {
                             ),
                           )
                         else
-                          StatsPanel(child: RankedList(items: items)),
+                          StatsPanel(child: list),
                       ],
                     ),
                   );

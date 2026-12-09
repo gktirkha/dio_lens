@@ -52,6 +52,14 @@ _RequestStatsEntity _$RequestStatsEntityFromJson(
           ?.map((e) => NamedCountEntity.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <NamedCountEntity>[],
+  graphqlOperations:
+      (json['graphql_operations'] as List<dynamic>?)
+          ?.map(
+            (e) =>
+                GraphQLOperationStatsEntity.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      const <GraphQLOperationStatsEntity>[],
 );
 
 Map<String, dynamic> _$RequestStatsEntityToJson(_RequestStatsEntity instance) =>
@@ -79,4 +87,7 @@ Map<String, dynamic> _$RequestStatsEntityToJson(_RequestStatsEntity instance) =>
           .map((e) => e.toJson())
           .toList(),
       'top_hosts': instance.topHosts.map((e) => e.toJson()).toList(),
+      'graphql_operations': instance.graphqlOperations
+          .map((e) => e.toJson())
+          .toList(),
     };

@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'endpoint_latency_entity.dart';
 import 'endpoint_size_entity.dart';
+import 'graphql_operation_stats_entity.dart';
 import 'named_count_entity.dart';
 import 'status_share_entity.dart';
 
@@ -69,6 +70,12 @@ abstract class RequestStatsEntity with _$RequestStatsEntity {
     @JsonKey(name: 'top_hosts')
     @Default(<NamedCountEntity>[])
     List<NamedCountEntity> topHosts,
+
+    /// GraphQL operations by number of requests, most first; empty when no
+    /// GraphQL request was captured.
+    @JsonKey(name: 'graphql_operations')
+    @Default(<GraphQLOperationStatsEntity>[])
+    List<GraphQLOperationStatsEntity> graphqlOperations,
   }) = _RequestStatsEntity;
 
   /// Reads stats stored by `toJson`.

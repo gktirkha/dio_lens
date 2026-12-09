@@ -82,9 +82,9 @@ The goal is that anything that leaves the inspector is correct for GraphQL and m
 
 ## Phase 4: Stats
 
-- **Panel:** a "GraphQL operations" panel in `request_stats_calculator.dart`, grouped by operation, not by `/graphql`. Each operation shows its count, failures, partial results and average latency.
-- **Failure counts:** use the GraphQL status, which follows the setting. `invalid` always counts as a failure.
-- **Tests:** the calculator.
+- **Panel:** a "GraphQL operations" panel, computed in `request_stats_calculator.dart` and grouped by operation type and name, not by `/graphql`. Each operation shows its count, a bar split into succeeded and failed requests, average latency, failures and partial results. It shows the top five; tapping it opens the full list. It is hidden when no GraphQL request was captured.
+- **Failure counts:** an operation's request fails when the HTTP request failed or the GraphQL status counts as failed, which follows the `graphqlErrorsAreFailures` setting. `invalid` always counts as a failure. The stats are recomputed when the setting changes. The overall cards and endpoint rankings stay HTTP-level.
+- **Tests:** the calculator, the setting, the JSON round trip and the list widget.
 
 ## Phase 5: Simulation
 

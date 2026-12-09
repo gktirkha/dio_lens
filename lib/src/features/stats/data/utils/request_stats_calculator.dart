@@ -1,8 +1,10 @@
 import '../../../../core/enums/request_state.dart';
 import '../../../../core/enums/request_status_class.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
 import '../../../request_home/domain/entities/request_list_item_entity.dart';
 import '../../domain/entities/endpoint_latency_entity.dart';
 import '../../domain/entities/endpoint_size_entity.dart';
+import '../../domain/entities/graphql_operation_stats_entity.dart';
 import '../../domain/entities/named_count_entity.dart';
 import '../../domain/entities/request_stats_entity.dart';
 import '../../domain/entities/status_share_entity.dart';
@@ -20,8 +22,12 @@ abstract final class RequestStatsCalculator {
     RequestStatusClass.informational,
   ];
 
-  /// The stats of [requests].
-  static RequestStatsEntity calculate(List<RequestListItemEntity> requests) {
+  /// The stats of [requests]. [graphqlErrorsAreFailures] is the setting of
+  /// that name: whether a GraphQL operation's errors count as failures.
+  static RequestStatsEntity calculate(
+    List<RequestListItemEntity> requests, {
+    bool graphqlErrorsAreFailures = true,
+  }) {
     if (requests.isEmpty) return RequestStatsEntity.empty;
 
     final statusCounts = <RequestStatusClass, int>{};
@@ -31,6 +37,7 @@ abstract final class RequestStatsCalculator {
     final callsByPath = <String, int>{};
     final failuresByPath = <String, int>{};
     final callsByHost = <String, int>{};
+    final operations = <(String, String?), _OperationTally>{};
     var finished = 0;
     var successes = 0;
     var failures = 0;
@@ -53,9 +60,21 @@ abstract final class RequestStatsCalculator {
       callsByHost[r.host] = (callsByHost[r.host] ?? 0) + 1;
 
       final ms = r.duration?.inMilliseconds;
-      if (ms != null && r.state == RequestState.completed) {
-        latencies.add(ms);
-        (latencyByPath[r.path] ??= []).add(ms);
+      final completedMs = r.state == RequestState.completed ? ms : null;
+      if (completedMs != null) {
+        latencies.add(completedMs);
+        (latencyByPath[r.path] ??= []).add(completedMs);
+      }
+
+      if (r.graphql case final info?) {
+        final tally = operations[(info.type, info.name)] ??= _OperationTally();
+        tally.count++;
+        if (r.isFailure ||
+            r.graphqlFailed(errorsAreFailures: graphqlErrorsAreFailures)) {
+          tally.failures++;
+        }
+        if (r.graphqlStatus == GraphQLStatus.partial) tally.partials++;
+        if (completedMs != null) tally.latencies.add(completedMs);
       }
     }
 
@@ -118,6 +137,31 @@ abstract final class RequestStatsCalculator {
         ),
         (e) => e.count,
       ),
+      graphqlOperations: List.unmodifiable(
+        [
+          for (final MapEntry(key: (type, name), value: t)
+              in operations.entries)
+            GraphQLOperationStatsEntity(
+              type: type,
+              name: name,
+              count: t.count,
+              failures: t.failures,
+              partials: t.partials,
+              averageLatency: t.latencies.isEmpty
+                  ? null
+                  : Duration(
+                      milliseconds:
+                          (t.latencies.reduce((a, b) => a + b) /
+                                  t.latencies.length)
+                              .round(),
+                    ),
+            ),
+        ]..sort(
+          (a, b) => b.count != a.count
+              ? b.count.compareTo(a.count)
+              : a.label.compareTo(b.label),
+        ),
+      ),
     );
   }
 
@@ -130,4 +174,12 @@ abstract final class RequestStatsCalculator {
     final sorted = items.toList()..sort((a, b) => score(b).compareTo(score(a)));
     return List.unmodifiable(sorted);
   }
+}
+
+/// Running counts of one GraphQL operation.
+class _OperationTally {
+  int count = 0;
+  int failures = 0;
+  int partials = 0;
+  final List<int> latencies = [];
 }
