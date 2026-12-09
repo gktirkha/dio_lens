@@ -1,7 +1,7 @@
 ## 5.0.2
 
 - **Smaller package.** The published package drops from about 1.45 MB to
-  643 KB: tests, tooling and the example's platform folders are left out,
+  644 KB: tests, tooling and the example's platform folders are left out,
   and the pub.dev screenshots are lossless WebP instead of PNG. No code
   changes.
 
