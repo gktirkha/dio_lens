@@ -62,7 +62,10 @@ class OverviewTab extends StatelessWidget {
         'ERR${request.errorLabel == null ? '' : ' · ${request.errorLabel}'}',
       _ => '${request.statusCode ?? 'ERR'}',
     };
-    final statusText = graphqlErrors > 0
+    final socket = request.socket;
+    final statusText = socket != null
+        ? (socket.end?.label ?? 'Live')
+        : graphqlErrors > 0
         ? '$baseStatusText · $graphqlErrors GraphQL error'
               '${graphqlErrors == 1 ? '' : 's'}'
         : request.graphqlResult?.status == GraphQLStatus.invalid
@@ -77,7 +80,11 @@ class OverviewTab extends StatelessWidget {
     };
     // Partial data on a 2xx is a warning; errors and no data, or a body that
     // is not GraphQL, are failures.
-    final statusColor = !graphqlFailed
+    final statusColor = socket != null
+        ? (socket.end == null || socket.end!.isClean
+              ? theme.success
+              : theme.danger)
+        : !graphqlFailed
         ? httpColor
         : request.graphqlResult?.status == GraphQLStatus.partial &&
               statusClass == RequestStatusClass.success

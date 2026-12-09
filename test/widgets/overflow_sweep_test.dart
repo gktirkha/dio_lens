@@ -7,6 +7,9 @@ import 'package:dio_lens/dio_lens.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:dio_lens/src/features/socket/domain/entities/socket_session_entity.dart';
+
+import '../helpers/entities.dart';
 import '../helpers/fake_adapter.dart';
 import '../helpers/widget_harness.dart';
 
@@ -120,6 +123,8 @@ Future<ResponseBody> _answer(RequestOptions o) async {
   }, 503);
 }
 
+const _longSubscription = 'OnOrganisationMemberInvitationStatusChanged';
+
 Future<void> _traffic(Harness h) async {
   await h.send(
     (dio) => dio.post(
@@ -167,6 +172,19 @@ Future<void> _traffic(Harness h) async {
     ),
   );
   await h.send((dio) => dio.get('/v1/timeout/slow-endpoint-name'));
+  // Last, so the subscriptions are at the top of the list.
+  await h.tester.runAsync(() async {
+    await h.runtime.store.add(subscription('ws-live', name: _longSubscription));
+    await h.runtime.store.add(
+      subscription(
+        'ws-lost',
+        name: 'OnTicksWithErrors',
+        end: SocketEnd.connectionLost,
+        closeCode: 1006,
+        results: 5,
+      ),
+    );
+  });
 }
 
 void main() {
@@ -266,6 +284,22 @@ void main() {
           await tap(find.byTooltip('Close editor'));
           await h.settle(1);
           where = 'detail $row · back';
+          await back();
+          await h.settle(1);
+        }
+
+        for (final row in [_longSubscription, 'OnTicksWithErrors']) {
+          where = 'subscription $row';
+          await tap(find.textContaining(row, findRichText: true));
+          for (final tab in ['Overview', 'Request', 'Events']) {
+            where = 'subscription $row · $tab';
+            await tap(find.text(tab));
+            await scroll();
+          }
+          where = 'subscription $row · event open';
+          await tap(find.text('Errors'));
+          await tap(find.text('next'));
+          await scroll();
           await back();
           await h.settle(1);
         }

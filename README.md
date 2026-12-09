@@ -313,7 +313,48 @@ badges, filters, stats and the banner, even with a 2xx status. Turn off
 failures; a body that is not GraphQL always counts as failed. Variables
 named in `redactedVariables` are masked (see [Redaction](#redaction)).
 
-Subscriptions don't appear: they run over a WebSocket, not through Dio.
+### Subscriptions
+
+Subscriptions run over a WebSocket, not through Dio, so the interceptor never
+sees them. To record them, let Dio Lens open the client's socket. With
+dio_graphql:
+
+```dart
+WebSocketTransport(
+  Uri.parse('wss://api.example.com/graphql'),
+  channelFactory: DioLens.webSocketChannel(),
+);
+```
+
+`DioLens.webSocketChannel({name, connect})` works with any client that lets
+you open its socket: `connect` opens the real one (by default
+`WebSocketChannel.connect`, waiting until it is open), and `name` tells
+clients apart. Every frame passes through unchanged. In builds where Dio
+Lens does not record, the socket is returned as it is.
+
+Both protocols are understood: graphql-transport-ws (graphql-ws, Apollo
+Server 4+, Hasura) and the legacy subscriptions-transport-ws. Each
+subscription is one entry, under GQL, with a `WS` method and:
+
+- **State**: `LIVE` while it runs, then Completed, Cancelled (the app
+  stopped it), Error (the server ended it with an error), Connection lost or
+  App closed.
+- **Overview**: the protocol, close code, and how many results, errors and
+  events it had.
+- **Request**: the document and variables.
+- **Events**: every frame, newest first, with the time since it started and
+  All / Data / Errors / Connection filters. Each opens to show its payload.
+  `connection_init` and `connection_ack` are included; pings are not. The
+  last 200 events are kept per subscription.
+
+A subscription the client starts again after a reconnect continues the same
+entry, with a `reconnect` event. Payloads over `maxBodyBytes` are cut like
+bodies. Variables in `redactedVariables` are masked, and `connection_init`
+values whose names are in `redactedHeaders`, such as `Authorization`, are
+masked too. Stats leave subscriptions out: a subscription's length and size
+are not a request's latency and size. HAR exports write them the way Chrome
+does (`_webSocketMessages`). Replay, cURL and Simulate are not offered for
+subscriptions.
 
 ## Deleting requests
 
@@ -734,6 +775,7 @@ Future<void> main() async {
 | `DioLens.resetSettings()`                    | Goes back to the settings passed to `init`.                                 |
 | `DioLens.export(format)`                     | Builds an export of every request.                                          |
 | `DioLens.clear()`                            | Removes every captured request.                                             |
+| `DioLens.webSocketChannel({name, connect})`  | Opens a GraphQL client's WebSocket and records its subscriptions.           |
 | `DioLens.simulations`                        | Simulation rules and the pause switch, as a `ValueListenable`.              |
 | `DioLens.addSimulation(rule)`                | Adds a simulation rule, or replaces the one with its id.                    |
 | `DioLens.setSimulationEnabled(id, enabled)`  | Turns a simulation rule on or off.                                          |

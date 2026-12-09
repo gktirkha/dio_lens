@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:stream_channel/stream_channel.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'core/enums/dio_lens_mode.dart';
 import 'core/enums/export_format.dart';
@@ -13,6 +17,7 @@ import 'features/simulation/data/simulation_transfer.dart';
 import 'features/simulation/domain/entities/dio_lens_file_pick.dart';
 import 'features/simulation/domain/entities/dio_lens_simulation_rule.dart';
 import 'features/share/domain/entities/dio_lens_share_content.dart';
+import 'features/socket/data/graphql_ws_recorder.dart';
 
 /// Dio Lens' public entry point: set it up with [init], add
 /// `DioLensInterceptor` to your Dio, and open the inspector with [open] or the
@@ -76,6 +81,37 @@ abstract final class DioLens {
   /// Whether requests are printed to the console in this build.
   static bool get isConsoleEnabled =>
       DioLensRuntime.current?.consoleEnabled ?? false;
+
+  /// Opens WebSockets for a GraphQL client and records the subscriptions
+  /// on them: one entry each, with the operation, its variables and every
+  /// result, error and connection change. Pass it where the client opens its
+  /// socket, e.g. dio_graphql's `WebSocketTransport(channelFactory: …)`.
+  ///
+  /// Understands graphql-transport-ws and subscriptions-transport-ws. Use one
+  /// per client; [name] tells clients apart. [connect] opens the real socket
+  /// (by default `WebSocketChannel.connect`, waiting until it is open). In
+  /// builds where Dio Lens does not record, the socket is returned as it is.
+  static Future<StreamChannel<dynamic>> Function(
+    Uri url,
+    Iterable<String> protocols,
+  )
+  webSocketChannel({
+    String? name,
+    FutureOr<StreamChannel<dynamic>> Function(
+      Uri url,
+      Iterable<String> protocols,
+    )?
+    connect,
+  }) => GraphQLWsRecorder(
+    connect:
+        connect ??
+        (url, protocols) async {
+          final channel = WebSocketChannel.connect(url, protocols: protocols);
+          await channel.ready;
+          return channel;
+        },
+    name: name,
+  ).call;
 
   /// Opens the Dio Lens home over the app.
   static Future<void> open() => _runtime.open();

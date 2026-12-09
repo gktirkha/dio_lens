@@ -26,6 +26,8 @@ extension RequestListItemMapper on RequestDetailEntity {
       graphql: graphql,
       graphqlStatus: result?.status,
       graphqlErrorCount: result?.errors.length ?? 0,
+      socketEventCount: socket?.eventCount,
+      socketEnd: socket?.end,
     );
   }
 }

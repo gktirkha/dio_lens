@@ -5,6 +5,7 @@ import '../../../../core/enums/request_state.dart';
 import '../../../../core/enums/request_status_class.dart';
 import '../../../graphql/domain/entities/graphql_info_entity.dart';
 import '../../../simulation/domain/entities/request_simulation_entity.dart';
+import '../../../socket/domain/entities/socket_session_entity.dart';
 
 part 'request_list_item_entity.freezed.dart';
 part 'request_list_item_entity.g.dart';
@@ -77,11 +78,22 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
 
     /// Errors in the GraphQL response.
     @JsonKey(name: 'graphql_error_count') @Default(0) int graphqlErrorCount,
+
+    /// Events recorded, for a subscription recorded from a WebSocket; null
+    /// for requests sent through Dio.
+    @JsonKey(name: 'socket_event_count') int? socketEventCount,
+
+    /// How a recorded subscription ended; null while live and for requests
+    /// sent through Dio.
+    @JsonKey(name: 'socket_end') SocketEnd? socketEnd,
   }) = _RequestListItemEntity;
 
   /// Reads a row stored by `toJson`.
   factory RequestListItemEntity.fromJson(Map<String, dynamic> json) =>
       _$RequestListItemEntityFromJson(json);
+
+  /// Whether this is a subscription recorded from a WebSocket.
+  bool get isSocket => socketEventCount != null;
 
   /// Host of [uri].
   String get host => uri.host;

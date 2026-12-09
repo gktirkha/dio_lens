@@ -39,6 +39,8 @@ _RequestListItemEntity _$RequestListItemEntityFromJson(
     json['graphql_status'],
   ),
   graphqlErrorCount: (json['graphql_error_count'] as num?)?.toInt() ?? 0,
+  socketEventCount: (json['socket_event_count'] as num?)?.toInt(),
+  socketEnd: $enumDecodeNullable(_$SocketEndEnumMap, json['socket_end']),
 );
 
 Map<String, dynamic> _$RequestListItemEntityToJson(
@@ -63,6 +65,8 @@ Map<String, dynamic> _$RequestListItemEntityToJson(
   'graphql': instance.graphql?.toJson(),
   'graphql_status': _$GraphQLStatusEnumMap[instance.graphqlStatus],
   'graphql_error_count': instance.graphqlErrorCount,
+  'socket_event_count': instance.socketEventCount,
+  'socket_end': _$SocketEndEnumMap[instance.socketEnd],
 };
 
 const _$RequestStateEnumMap = {
@@ -89,4 +93,12 @@ const _$GraphQLStatusEnumMap = {
   GraphQLStatus.error: 'error',
   GraphQLStatus.none: 'none',
   GraphQLStatus.invalid: 'invalid',
+};
+
+const _$SocketEndEnumMap = {
+  SocketEnd.completed: 'completed',
+  SocketEnd.cancelled: 'cancelled',
+  SocketEnd.serverError: 'serverError',
+  SocketEnd.connectionLost: 'connectionLost',
+  SocketEnd.appClosed: 'appClosed',
 };

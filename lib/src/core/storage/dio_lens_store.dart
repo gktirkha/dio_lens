@@ -8,6 +8,7 @@ import '../../features/request_detail/domain/entities/request_detail_entity.dart
 import '../../features/request_home/data/mappers/request_list_item_mapper.dart';
 import '../../features/request_home/domain/entities/request_list_item_entity.dart';
 import '../../features/settings/domain/entities/dio_lens_settings.dart';
+import '../../features/socket/domain/entities/socket_session_entity.dart';
 import '../../features/settings/domain/enums/dio_lens_retention.dart';
 import '../enums/request_state.dart';
 import 'dio_lens_storage.dart';
@@ -275,7 +276,9 @@ class DioLensStore {
   RequestListItemEntity _settleInterrupted(RequestListItemEntity summary) {
     if (summary.state != RequestState.pending) return summary;
     const errorType = DioExceptionType.unknown;
-    const message = 'The app closed before this request finished.';
+    final message = summary.isSocket
+        ? 'The app closed while this subscription was live.'
+        : 'The app closed before this request finished.';
     _enqueue((s) async {
       final request = switch (s) {
         final ParsingDioLensStorage storage => await storage.readParsedRequest(
@@ -290,6 +293,7 @@ class DioLensStore {
         state: RequestState.failed,
         errorType: errorType,
         errorMessage: message,
+        socket: request.socket?.copyWith(end: SocketEnd.appClosed),
       );
       await s.writeRequest(
         settled.id,
@@ -297,7 +301,11 @@ class DioLensStore {
         summary: settled.toListItem().toJson(),
       );
     });
-    return summary.copyWith(state: RequestState.failed, errorType: errorType);
+    return summary.copyWith(
+      state: RequestState.failed,
+      errorType: errorType,
+      socketEnd: summary.isSocket ? SocketEnd.appClosed : null,
+    );
   }
 
   bool _trim() {

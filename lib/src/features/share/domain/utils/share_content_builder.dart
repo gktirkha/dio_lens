@@ -21,11 +21,14 @@ abstract final class ShareContentBuilder {
       settings,
       target: DioLensRedactionTarget.external,
     );
-    final status = switch (r.state) {
-      RequestState.pending => 'Pending',
-      RequestState.failed => 'Failed (${r.errorLabel ?? 'unknown'})',
-      RequestState.completed => '${r.statusCode ?? '—'}',
-    };
+    final socket = r.socket;
+    final status = socket != null
+        ? (socket.end?.label ?? 'Live')
+        : switch (r.state) {
+            RequestState.pending => 'Pending',
+            RequestState.failed => 'Failed (${r.errorLabel ?? 'unknown'})',
+            RequestState.completed => '${r.statusCode ?? '—'}',
+          };
     final out = StringBuffer();
 
     _section(out, 'Overview');
@@ -88,8 +91,25 @@ abstract final class ShareContentBuilder {
       _body(out, r.responseBody, r.responseContentType);
     }
 
-    _section(out, 'cURL');
-    out.writeln(r.curl);
+    if (socket != null) {
+      _section(out, 'Events');
+      if (socket.droppedEvents > 0) {
+        out.writeln(
+          'Last ${socket.events.length} of ${socket.eventCount} events.',
+        );
+      }
+      for (final e in socket.events) {
+        final payload = switch (e.payload) {
+          null => '',
+          final String t => ' $t',
+          final p => ' ${jsonEncode(p)}',
+        };
+        out.writeln('${_time(e.at)}  ${e.direction.name}  ${e.type}$payload');
+      }
+    } else {
+      _section(out, 'cURL');
+      out.writeln(r.curl);
+    }
 
     return DioLensShareContent(
       subject: '${r.method} ${r.graphql?.label ?? r.path} · $status',

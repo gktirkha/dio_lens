@@ -44,7 +44,7 @@ class StatusFilterBar extends StatelessWidget {
           for (final filter in RequestStatusFilter.values) ...[
             if (filter != RequestStatusFilter.values.first)
               const SizedBox(width: 6),
-            _FilterChip(
+            DioLensFilterChip(
               label: filter.label,
               selected: filter == selected,
               onTap: () => onSelected(filter),
@@ -52,7 +52,7 @@ class StatusFilterBar extends StatelessWidget {
           ],
           if (onSimulatedToggled case final toggle?) ...[
             const SizedBox(width: 6),
-            _FilterChip(
+            DioLensFilterChip(
               label: 'Simulated',
               icon: Icons.science_outlined,
               selected: simulatedSelected,
@@ -61,7 +61,7 @@ class StatusFilterBar extends StatelessWidget {
           ],
           if (onGraphqlErrorsToggled case final toggle?) ...[
             const SizedBox(width: 6),
-            _FilterChip(
+            DioLensFilterChip(
               label: 'GQL errors',
               icon: Icons.error_outline_rounded,
               selected: graphqlErrorsSelected,
@@ -74,17 +74,27 @@ class StatusFilterBar extends StatelessWidget {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
+/// Rounded filter chip of the request list and the Events tab.
+class DioLensFilterChip extends StatelessWidget {
+  /// Creates the chip.
+  const DioLensFilterChip({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,
     this.icon,
   });
 
+  /// The text shown.
   final String label;
+
+  /// Shown before [label].
   final IconData? icon;
+
+  /// Whether the chip is on.
   final bool selected;
+
+  /// Called when tapped.
   final VoidCallback onTap;
 
   @override

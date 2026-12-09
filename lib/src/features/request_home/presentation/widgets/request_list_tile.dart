@@ -10,6 +10,7 @@ import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/utils/request_redactor.dart';
 import '../../../graphql/presentation/widgets/graphql_widgets.dart';
+import '../../../socket/presentation/widgets/socket_widgets.dart';
 import '../../domain/entities/request_list_item_entity.dart';
 
 /// One row of the request list: method, status, path, host and timing, with
@@ -88,10 +89,13 @@ class RequestListTile extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           MethodChip(method: item.method),
-                          StatusBadge(
-                            statusClass: item.statusClass,
-                            statusCode: item.statusCode,
-                          ),
+                          if (item.isSocket)
+                            SocketStateTag(end: item.socketEnd)
+                          else
+                            StatusBadge(
+                              statusClass: item.statusClass,
+                              statusCode: item.statusCode,
+                            ),
                           if (item.graphql != null)
                             GraphQLTag(
                               status: item.graphqlStatus,
@@ -206,7 +210,8 @@ class RequestListTile extends StatelessWidget {
                         onTap: onShare,
                       ),
                     ],
-                    if (onCopyCurl case final onCopyCurl?) ...[
+                    if (onCopyCurl case final onCopyCurl?
+                        when !item.isSocket) ...[
                       const SizedBox(width: 6),
                       _RowAction(
                         icon: Icons.content_copy_rounded,
@@ -214,7 +219,7 @@ class RequestListTile extends StatelessWidget {
                         onTap: onCopyCurl,
                       ),
                     ],
-                    if (onReplay case final onReplay?) ...[
+                    if (onReplay case final onReplay? when !item.isSocket) ...[
                       const SizedBox(width: 6),
                       _RowAction(
                         icon: Icons.replay_rounded,
@@ -301,6 +306,32 @@ class _Meta extends StatelessWidget {
     final requestType = item.requestContentType;
     final responseType = item.responseContentType;
     String type(String? mime) => FormatUtils.shortContentType(mime);
+
+    if (item.socketEventCount case final events?) {
+      final end = item.socketEnd;
+      if (end == null) {
+        add(
+          'Live',
+          TextStyle(color: theme.success, fontWeight: FontWeight.w600),
+        );
+      } else {
+        if (!end.isClean) {
+          add(
+            end.label,
+            TextStyle(color: theme.danger, fontWeight: FontWeight.w600),
+          );
+        }
+        add(FormatUtils.duration(item.duration));
+      }
+      add(socketEventsLabel(events));
+      add(FormatUtils.bytes(item.responseSize));
+      return Text.rich(
+        TextSpan(children: parts),
+        style: base,
+        textDirection: LtrContent.direction,
+        textAlign: LtrContent.align(context),
+      );
+    }
 
     switch (item.state) {
       case RequestState.pending:

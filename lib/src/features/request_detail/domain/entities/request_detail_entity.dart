@@ -8,6 +8,7 @@ import '../../../../core/enums/request_status_class.dart';
 import '../../../graphql/domain/entities/graphql_info_entity.dart';
 import '../../../graphql/domain/entities/graphql_result.dart';
 import '../../../simulation/domain/entities/request_simulation_entity.dart';
+import '../../../socket/domain/entities/socket_session_entity.dart';
 
 part 'request_detail_entity.freezed.dart';
 part 'request_detail_entity.g.dart';
@@ -107,6 +108,10 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
 
     /// What Dio Lens knows about a GraphQL request; null for other requests.
     @JsonKey(name: 'graphql') GraphQLInfoEntity? graphql,
+
+    /// The subscription's frames, for a GraphQL subscription recorded from a
+    /// WebSocket; null for requests sent through Dio.
+    @JsonKey(name: 'socket') SocketSessionEntity? socket,
   }) = _RequestDetailEntity;
 
   /// Reads a request stored by `toJson`.

@@ -8,6 +8,7 @@ import '../../../../core/widgets/status_badge.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 import '../../domain/entities/request_detail_entity.dart';
+import '../../../socket/presentation/widgets/socket_widgets.dart';
 import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 
 /// State of the detail page's Simulate action.
@@ -99,10 +100,13 @@ class RequestDetailHeader extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       MethodChip(method: request.method),
-                      StatusBadge.fromState(
-                        state: request.state,
-                        statusCode: request.statusCode,
-                      ),
+                      if (request.socket case final socket?)
+                        SocketStateTag(end: socket.end)
+                      else
+                        StatusBadge.fromState(
+                          state: request.state,
+                          statusCode: request.statusCode,
+                        ),
                       if (request.graphql != null)
                         GraphQLTag(
                           status: request.graphqlResult?.status,
@@ -194,6 +198,11 @@ class RequestDetailHeader extends StatelessWidget {
                   ),
                 if (request.protocol != null)
                   _Stat(icon: Icons.public_rounded, text: request.protocol!),
+                if (request.socket case final socket?)
+                  _Stat(
+                    icon: Icons.swap_vert_rounded,
+                    text: socketEventsLabel(socket.eventCount),
+                  ),
               ],
             ),
           ),
@@ -212,22 +221,26 @@ class RequestDetailHeader extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                 ],
-                Expanded(
-                  child: _ActionButton(
-                    icon: Icons.content_copy_rounded,
-                    label: 'cURL',
-                    onPressed: onCopyCurl,
+                // A recorded subscription cannot be sent again from here.
+                if (request.socket == null) ...[
+                  Expanded(
+                    child: _ActionButton(
+                      icon: Icons.content_copy_rounded,
+                      label: 'cURL',
+                      onPressed: onCopyCurl,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ActionButton(
-                    icon: Icons.replay_rounded,
-                    label: 'Replay',
-                    onPressed: onReplay,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ActionButton(
+                      icon: Icons.replay_rounded,
+                      label: 'Replay',
+                      onPressed: onReplay,
+                    ),
                   ),
-                ),
-                if (onSimulate case final onSimulate?) ...[
+                ],
+                if (onSimulate case final onSimulate?
+                    when request.socket == null) ...[
                   const SizedBox(width: 8),
                   Expanded(
                     child: _ActionButton(

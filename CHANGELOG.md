@@ -1,3 +1,22 @@
+## 5.1.0
+
+- **GraphQL subscriptions.** Subscriptions run over a WebSocket, not through
+  Dio, so they never appeared. Pass `DioLens.webSocketChannel()` where the
+  client opens its socket (dio_graphql: `WebSocketTransport(channelFactory:
+  …)`) and each subscription becomes an entry under GQL, with a `WS` method:
+  - `LIVE` while it runs, then Completed, Cancelled, Error, Connection lost
+    or App closed;
+  - an Events tab with every frame, newest first, with Data, Errors and
+    Connection filters and each payload;
+  - the document and variables on the Request tab, and the protocol, close
+    code and counts on the Overview tab.
+  Both graphql-transport-ws and subscriptions-transport-ws are understood. A
+  subscription started again after a reconnect stays one entry. The last 200
+  events are kept per subscription. Redacted variables and `connection_init`
+  values named in `redactedHeaders` (such as `Authorization`) are masked.
+  Stats leave subscriptions out; HAR exports write them as Chrome does.
+- New dependencies: `stream_channel` and `web_socket_channel`.
+
 ## 5.0.2
 
 - **Smaller package.** The published package drops from about 1.45 MB to

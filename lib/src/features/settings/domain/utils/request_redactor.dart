@@ -1,5 +1,6 @@
 import '../../../graphql/domain/utils/graphql_variable_redactor.dart';
 import '../../../request_detail/domain/entities/request_detail_entity.dart';
+import '../../../socket/domain/entities/socket_session_entity.dart';
 import '../entities/dio_lens_settings.dart';
 import '../enums/dio_lens_redaction_target.dart';
 
@@ -34,6 +35,7 @@ abstract final class RequestRedactor {
     final simulation = variablesMasked.simulation;
     final sent = simulation?.sentAs;
     return variablesMasked.copyWith(
+      socket: _socket(variablesMasked, settings, target),
       requestHeaders: headers(request.requestHeaders),
       responseHeaders: headers(request.responseHeaders),
       uri: url(variablesMasked.uri),
@@ -86,6 +88,49 @@ abstract final class RequestRedactor {
                 body: sent.bodyReplaced ? body(sent.body) : sent.body,
               ),
             ),
+    );
+  }
+
+  /// The subscription's frames with the subscribe payload's variables masked
+  /// like the request body, and `connection_init` values masked by the header
+  /// rules (it usually carries the auth token).
+  static SocketSessionEntity? _socket(
+    RequestDetailEntity request,
+    DioLensSettings settings,
+    DioLensRedactionTarget target,
+  ) {
+    final socket = request.socket;
+    if (socket == null || !settings.redactionTargets.contains(target)) {
+      return socket;
+    }
+    final keys = request.graphql?.keys;
+    Object? init(Object? value) => switch (value) {
+      final Map<dynamic, dynamic> m => {
+        for (final e in m.entries)
+          e.key: settings.isHeaderRedacted('${e.key}', target: target)
+              ? mask
+              : init(e.value),
+      },
+      final List<dynamic> l => [for (final v in l) init(v)],
+      _ => value,
+    };
+    return socket.copyWith(
+      events: [
+        for (final e in socket.events)
+          switch (e.type) {
+            'connection_init' => e.withPayload(init(e.payload)),
+            ('subscribe' || 'start') when keys != null => e.withPayload(
+              GraphQLVariableRedactor.body(
+                e.payload,
+                keys: keys,
+                isRedacted: (name) =>
+                    settings.isVariableRedacted(name, target: target),
+                mask: mask,
+              ),
+            ),
+            _ => e,
+          },
+      ],
     );
   }
 

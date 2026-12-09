@@ -25,9 +25,15 @@ abstract final class RequestStatsCalculator {
   /// The stats of [requests]. [graphqlErrorsAreFailures] is the setting of
   /// that name: whether a GraphQL operation's errors count as failures.
   static RequestStatsEntity calculate(
-    List<RequestListItemEntity> requests, {
+    List<RequestListItemEntity> all, {
     bool graphqlErrorsAreFailures = true,
   }) {
+    // A subscription's length and bytes are not a request's latency and
+    // size: recorded subscriptions are left out.
+    final requests = [
+      for (final r in all)
+        if (!r.isSocket) r,
+    ];
     if (requests.isEmpty) return RequestStatsEntity.empty;
 
     final statusCounts = <RequestStatusClass, int>{};

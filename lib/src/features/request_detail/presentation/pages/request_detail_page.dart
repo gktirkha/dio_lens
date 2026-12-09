@@ -7,6 +7,7 @@ import '../../../../theme/dio_lens_theme.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/enums/dio_lens_redaction_target.dart';
 import '../../../settings/domain/utils/request_redactor.dart';
+import '../../../socket/presentation/widgets/socket_widgets.dart';
 import '../../../share/domain/entities/dio_lens_share_content.dart';
 import '../../../simulation/data/dio_lens_simulation_store.dart';
 import '../../../simulation/presentation/pages/simulation_editor_sheet.dart';
@@ -196,12 +197,14 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       settings: _controller.settings,
       // Without onShare there is nothing to share with.
       onShare: widget.onShare == null ? null : _share,
-      onReplay: widget.onReplay == null ? null : _replay,
+      onReplay: widget.onReplay == null || request.socket != null
+          ? null
+          : _replay,
       onDelete: _controller.settings.isDeleteAllowed
           ? () => _delete(request)
           : null,
       onOpenHome: widget.onOpenHome,
-      onSimulate: simulations == null
+      onSimulate: simulations == null || request.socket != null
           ? null
           : () => _simulate(request, simulations),
       simulateState: rule == null
@@ -212,7 +215,9 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
       onOpenRule: simulations == null || recorded == null
           ? null
           : () => _openRule(simulations, recorded.ruleId),
-      overviewLeading: recorded == null
+      overviewLeading: request.socket != null
+          ? SocketOverviewBox(request: request)
+          : recorded == null
           ? null
           : SimulationOverviewBox(
               simulation:
@@ -263,7 +268,11 @@ class _DetailBody extends StatelessWidget {
   final ValueChanged<RequestDetailEntity>? onReplay;
   final VoidCallback? onDelete;
 
-  static const _tabs = ['Overview', 'Request', 'Response'];
+  List<String> get _tabs => [
+    'Overview',
+    'Request',
+    if (request.socket == null) 'Response' else 'Events',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -339,11 +348,15 @@ class _DetailBody extends StatelessWidget {
                   ),
                 ),
                 KeepAlivePage(
-                  child: ResponseTab(
-                    request: request,
-                    settings: settings,
-                    onOpenRule: onOpenRule,
-                  ),
+                  child: request.socket == null
+                      ? ResponseTab(
+                          request: request,
+                          settings: settings,
+                          onOpenRule: onOpenRule,
+                        )
+                      : SocketEventsTab(
+                          request: RequestRedactor.redact(request, settings),
+                        ),
                 ),
               ],
             ),
