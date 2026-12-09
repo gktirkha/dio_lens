@@ -119,5 +119,5 @@ The goal is to mock GraphQL answers and rewrite GraphQL requests.
 
 - **Example app:** a "Simulate GraphQL request" button (any method, URL or body, multipart, and the error, partial and 401 outcomes).
 - **Docs:** a README section on dio_graphql compatibility, which `extra` keys are read, and that subscriptions don't appear.
-- **CHANGELOG** and version **4.1.0** (minor: all additions are optional and nullable).
+- **CHANGELOG** and version **5.0.0**.
 - **Checks:** `dart analyze`, the full test suite and `dart pub publish --dry-run`.
