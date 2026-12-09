@@ -244,42 +244,48 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
                 setState(() => open ? _rows.remove(key) : _rows.add(key)),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              child: Row(
-                children: [
-                  Flexible(
-                    flex: 3,
-                    child: Text(
-                      title,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: theme.text,
+              child: LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  children: [
+                    // The title takes what it needs, up to 60% of the row,
+                    // so large text can't push the arrow off the edge.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.6,
+                      ),
+                      child: Text(
+                        title,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: theme.text,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      _rowValue(key),
-                      textAlign: TextAlign.end,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.ltr,
-                      style: theme.monoTextStyle.copyWith(
-                        fontSize: 11.5,
-                        color: theme.accent,
+                    const SizedBox(width: 10),
+                    // Takes the rest, so the arrow always sits at the end.
+                    Expanded(
+                      child: Text(
+                        _rowValue(key),
+                        textAlign: TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: TextDirection.ltr,
+                        style: theme.monoTextStyle.copyWith(
+                          fontSize: 11.5,
+                          color: theme.accent,
+                        ),
                       ),
                     ),
-                  ),
-                  Icon(
-                    open
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    size: 20,
-                    color: theme.textFaint,
-                  ),
-                ],
+                    Icon(
+                      open
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 20,
+                      color: theme.textFaint,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

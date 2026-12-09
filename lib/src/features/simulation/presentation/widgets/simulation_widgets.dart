@@ -96,23 +96,27 @@ class SimulationFieldLabel extends StatelessWidget {
     final theme = DioLensTheme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 8),
-      child: Row(
-        children: [
-          Flexible(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: theme.textMuted,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            // Up to 60% of the row; the trailing widget takes the rest.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: theme.textMuted,
+                ),
               ),
             ),
-          ),
-          if (trailing case final trailing?) ...[
-            const SizedBox(width: 8),
-            Expanded(child: trailing),
+            if (trailing case final trailing?) ...[
+              const SizedBox(width: 8),
+              Expanded(child: trailing),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -901,69 +901,74 @@ class SimulationRuleTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    if (selecting)
-                      Checkbox(
-                        value: selected,
-                        semanticLabel: 'Select ${rule.name}',
-                        onChanged: (_) => onTap(),
-                      )
-                    else
-                      DioLensSwitch(
-                        value: rule.enabled,
-                        semanticLabel: '${rule.name} enabled',
-                        onChanged: onEnabled,
-                      ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        rule.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: theme.text,
+                LayoutBuilder(
+                  builder: (context, constraints) => Row(
+                    children: [
+                      if (selecting)
+                        Checkbox(
+                          value: selected,
+                          semanticLabel: 'Select ${rule.name}',
+                          onChanged: (_) => onTap(),
+                        )
+                      else
+                        DioLensSwitch(
+                          value: rule.enabled,
+                          semanticLabel: '${rule.name} enabled',
+                          onChanged: onEnabled,
+                        ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          rule.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: theme.text,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Wraps instead of pushing past the edge; the name
-                    // keeps at least half the row.
-                    Flexible(
-                      child: Wrap(
-                        alignment: WrapAlignment.end,
-                        runSpacing: 4,
-                        children: [
-                          for (final chip in simulationChips(rule).take(2))
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                start: 4,
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
+                      const SizedBox(width: 8),
+                      // Wraps instead of pushing past the edge; the name
+                      // keeps at least half the row.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth * 0.5,
+                        ),
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          runSpacing: 4,
+                          children: [
+                            for (final chip in simulationChips(rule).take(2))
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: 4,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: theme.simulationBackground,
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                                child: Text(
-                                  chip,
-                                  style: theme.monoTextStyle.copyWith(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.simulation,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: theme.simulationBackground,
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: Text(
+                                    chip,
+                                    style: theme.monoTextStyle.copyWith(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.simulation,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(

@@ -486,31 +486,38 @@ class GraphQLErrorsBox extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: SelectableText(
-                          e.message,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.45,
-                            color: theme.text,
+                  LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: SelectableText(
+                            e.message,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: theme.text,
+                            ),
                           ),
                         ),
-                      ),
-                      if (e.code case final code?) ...[
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: DioLensTag(
-                            label: code,
-                            foreground: theme.danger,
-                            background: theme.dangerBackground,
-                            fontSize: 10.5,
+                        if (e.code case final code?) ...[
+                          const SizedBox(width: 8),
+                          // A long code takes up to half the row and
+                          // shortens; the message keeps the rest.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: constraints.maxWidth * 0.5,
+                            ),
+                            child: DioLensTag(
+                              label: code,
+                              foreground: theme.danger,
+                              background: theme.dangerBackground,
+                              fontSize: 10.5,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                   if (e.pathText case final path?) ...[
                     const SizedBox(height: 6),
