@@ -43,3 +43,21 @@ migrate_working_dir/
 # FVM (local Flutter version pin and SDK cache)
 /.fvm/
 /.fvmrc
+
+# Not needed by package users
+/test/
+/tool/
+/build.yaml
+
+# Example: pub.dev shows only lib/ and pubspec.yaml; the platform folders
+# come back with `flutter create .`
+/example/android/
+/example/ios/
+/example/linux/
+/example/macos/
+/example/windows/
+/example/web/
+
+# pub.dev gets the WebP screenshots (pubspec.yaml). The PNGs stay in the
+# repo because published READMEs link to them on GitHub.
+/screenshots/*.png

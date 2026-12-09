@@ -23,25 +23,25 @@ platforms:
 
 screenshots:
   - description: Request list, dark theme.
-    path: screenshots/requests.png
+    path: screenshots/requests.webp
   - description: Request list, light theme.
-    path: screenshots/requests_light.png
+    path: screenshots/requests_light.webp
   - description: Request detail with a redacted header and a JSON body, dark theme.
-    path: screenshots/detail_request.png
+    path: screenshots/detail_request.webp
   - description: Request detail with a redacted header and a JSON body, light theme.
-    path: screenshots/detail_request_light.png
+    path: screenshots/detail_request_light.webp
   - description: Stats with latency, status distribution and rankings, dark theme.
-    path: screenshots/stats.png
+    path: screenshots/stats.webp
   - description: Stats with latency, status distribution and rankings, light theme.
-    path: screenshots/stats_light.png
+    path: screenshots/stats_light.webp
   - description: Settings sheet, dark theme.
-    path: screenshots/settings.png
+    path: screenshots/settings.webp
   - description: Settings sheet, light theme.
-    path: screenshots/settings_light.png
+    path: screenshots/settings_light.webp
   - description: Request-finished banner over the host app, dark theme.
-    path: screenshots/banner.png
+    path: screenshots/banner.webp
   - description: Request-finished banner over the host app, light theme.
-    path: screenshots/banner_light.png
+    path: screenshots/banner_light.webp
 
 environment:
   sdk: ^3.13.7
