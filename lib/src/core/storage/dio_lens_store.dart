@@ -228,6 +228,7 @@ class DioLensStore {
     settings = settings.copyWith(
       allowDelete: initial.allowDelete,
       allowSimulation: initial.allowSimulation,
+      requestKinds: initial.requestKinds,
     );
     if (!initial.isRedactionLocked) return settings;
     return settings.copyWith(
@@ -235,6 +236,7 @@ class DioLensStore {
       redactionTargets: initial.redactionTargets,
       redactedHeaders: initial.redactedHeaders,
       redactedQueryParams: initial.redactedQueryParams,
+      redactedVariables: initial.redactedVariables,
     );
   }
 

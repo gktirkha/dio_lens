@@ -9,6 +9,7 @@ import '../../../../theme/dio_lens_theme.dart';
 import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/utils/request_redactor.dart';
+import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 import '../../domain/entities/request_list_item_entity.dart';
 
 /// One row of the request list: method, status, path, host and timing, with
@@ -83,6 +84,13 @@ class RequestListTile extends StatelessWidget {
                       statusClass: item.statusClass,
                       statusCode: item.statusCode,
                     ),
+                    if (item.graphql != null) ...[
+                      const SizedBox(width: 6),
+                      GraphQLTag(
+                        status: item.graphqlStatus,
+                        errorCount: item.graphqlErrorCount,
+                      ),
+                    ],
                     if (simulation != null) ...[
                       const SizedBox(width: 6),
                       SimulationTag(short: true, ruleName: simulation.ruleName),
@@ -99,32 +107,41 @@ class RequestListTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text.rich(
-                  TextSpan(
-                    text: item.path,
-                    children: [
-                      if (query != null)
-                        TextSpan(
-                          text: '?$query',
-                          style: TextStyle(
-                            color: theme.textFaint,
-                            fontWeight: FontWeight.w400,
+                if (item.graphql case final graphql?)
+                  // The operation says more than `/graphql`; the path moves
+                  // to the host line.
+                  GraphQLOperationText(
+                    info: graphql,
+                    maxLines: 2,
+                    textAlign: ltrAlign,
+                  )
+                else
+                  Text.rich(
+                    TextSpan(
+                      text: item.path,
+                      children: [
+                        if (query != null)
+                          TextSpan(
+                            text: '?$query',
+                            style: TextStyle(
+                              color: theme.textFaint,
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
+                    textDirection: LtrContent.direction,
+                    textAlign: ltrAlign,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: mono.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  textDirection: LtrContent.direction,
-                  textAlign: ltrAlign,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: mono.copyWith(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
                 const SizedBox(height: 2),
                 Text(
-                  item.host,
+                  _hostLine(item),
                   textDirection: LtrContent.direction,
                   textAlign: ltrAlign,
                   maxLines: 1,
@@ -264,7 +281,8 @@ class _Meta extends StatelessWidget {
     final parts = <InlineSpan>[];
     void add(String text, [TextStyle? style]) {
       if (parts.isNotEmpty) parts.add(const TextSpan(text: '  ·  '));
-      parts.add(TextSpan(text: text, style: style));
+      // Non-breaking inside a stat, so lines only break between stats.
+      parts.add(TextSpan(text: text.replaceAll(' ', '\u00A0'), style: style));
     }
 
     final requestType = item.requestContentType;
@@ -277,7 +295,7 @@ class _Meta extends StatelessWidget {
         if (requestType != null) add('${type(requestType)} → …');
       case RequestState.failed:
         add(
-          item.errorType?.name ?? 'error',
+          item.errorLabel ?? 'error',
           TextStyle(color: theme.danger, fontWeight: FontWeight.w600),
         );
         add(FormatUtils.duration(item.duration));
@@ -317,4 +335,16 @@ String? _maskedQuery(String? query, DioLensSettings settings) {
             : pair;
       })
       .join('&');
+}
+
+/// The host, plus path, upload and retry for a GraphQL request whose operation
+/// took the path's line. The query is left out: for GET it is the document.
+String _hostLine(RequestListItemEntity item) {
+  final graphql = item.graphql;
+  if (graphql == null) return item.host;
+  return [
+    '${item.host}${item.path}',
+    if (graphql.hasUploads) 'upload',
+    if (graphql.retries > 0) 'retry #${graphql.retries}',
+  ].join(' · ');
 }

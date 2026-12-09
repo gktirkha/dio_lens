@@ -42,6 +42,8 @@ const DioLensTheme dioLensLightTheme = DioLensTheme(
   methodQueryBackground: Color(0x1A0F7D76),
   simulation: Color(0xFFA21CAF),
   simulationBackground: Color(0x1AA21CAF),
+  graphql: Color(0xFF4338CA),
+  graphqlBackground: Color(0x1A4338CA),
   jsonKey: Color(0xFF1D49B8),
   jsonString: Color(0xFF178A4C),
   jsonNumber: Color(0xFFE0AC55),

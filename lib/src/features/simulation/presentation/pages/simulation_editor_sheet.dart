@@ -8,6 +8,7 @@ import '../../../../core/widgets/dio_lens_icon_button.dart';
 import '../../../../core/widgets/dio_lens_sheet_route.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../../theme/dio_lens_theme_scope.dart';
+import '../../../graphql/domain/entities/graphql_payload.dart';
 import '../../../request_detail/domain/entities/request_detail_entity.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/presentation/widgets/settings_widgets.dart';
@@ -16,8 +17,10 @@ import '../../domain/entities/dio_lens_simulation_rule.dart';
 import '../../domain/utils/simulation_labels.dart';
 import '../widgets/simulation_body_editor.dart';
 import '../widgets/simulation_editor_fields.dart';
+import '../widgets/simulation_graphql_fields.dart';
 import '../widgets/simulation_request_section.dart';
 import '../widgets/simulation_widgets.dart';
+import '../../../../core/utils/http_methods.dart';
 
 /// The request a new rule starts from: its method, host, path and query.
 @immutable
@@ -32,6 +35,9 @@ class SimulationSeed {
     this.requestId,
     this.requestHeaders = const {},
     this.responseHeaders = const {},
+    this.operation,
+    this.variables = const {},
+    this.hasUploads = false,
   });
 
   /// The seed of a captured request.
@@ -45,6 +51,12 @@ class SimulationSeed {
         requestId: request.id,
         requestHeaders: request.requestHeaders,
         responseHeaders: request.responseHeaders,
+        operation: switch (request.graphql) {
+          final g? => (type: g.type, name: g.name),
+          null => null,
+        },
+        variables: _variablesOf(request),
+        hasUploads: request.graphql?.hasUploads ?? false,
       );
 
   /// The seed of an existing rule's match.
@@ -56,7 +68,27 @@ class SimulationSeed {
         host: match.host,
         path: match.path == DioLensSimulationMatch.anyPath ? '/' : match.path,
         query: match.query ?? '',
+        operation: match.operationType == null && match.operationName == null
+            ? null
+            : (type: match.operationType ?? 'query', name: match.operationName),
       );
+
+  /// The GraphQL variables [request] sent, each as JSON text.
+  static Map<String, String> _variablesOf(RequestDetailEntity request) {
+    final graphql = request.graphql;
+    if (graphql == null) return const {};
+    final payload = GraphQLPayload.read(
+      uri: request.uri,
+      body: request.requestBody,
+      contentType: request.requestContentType,
+      keys: graphql.keys,
+    );
+    return {
+      for (final e
+          in payload?.variables?.entries ?? <MapEntry<String, dynamic>>[])
+        e.key: jsonEncode(e.value),
+    };
+  }
 
   /// Upper-case method.
   final String method;
@@ -78,6 +110,15 @@ class SimulationSeed {
 
   /// Headers the server answered with; empty without a captured request.
   final Map<String, String> responseHeaders;
+
+  /// The GraphQL operation; null when the request is not GraphQL.
+  final DioLensGraphQLOperation? operation;
+
+  /// The GraphQL variables sent, as JSON text; empty without any.
+  final Map<String, String> variables;
+
+  /// Whether the request uploaded files.
+  final bool hasUploads;
 
   /// Query parameters, decoded, the last value of each name.
   Map<String, String> get queryParameters => {
@@ -140,6 +181,18 @@ enum SimulationMatchPreset {
   host,
 }
 
+/// Which GraphQL requests a rule matches, as picked in the editor.
+enum _GraphQLPreset {
+  /// The operation: type and name.
+  operation,
+
+  /// Any operation of its type.
+  type,
+
+  /// Any GraphQL request to the endpoint.
+  any,
+}
+
 /// Edits a simulation rule: which requests it matches, what happens, the
 /// delay and how often it applies.
 class SimulationEditorSheet extends StatefulWidget {
@@ -173,6 +226,7 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
   late final bool _isNew = widget.rule == null;
   late SimulationSeed? _seed;
   SimulationMatchPreset? _preset;
+  _GraphQLPreset? _graphqlPreset;
   bool _advanced = false;
   bool _headersOpen = false;
   bool _nameEdited = false;
@@ -182,18 +236,9 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
   late final TextEditingController _host;
   late final TextEditingController _path;
   late final TextEditingController _client;
+  late final TextEditingController _operationName;
 
-  static const _methods = [
-    DioLensSimulationMatch.anyMethod,
-    'GET',
-    'POST',
-    'PUT',
-    'PATCH',
-    'DELETE',
-    'QUERY',
-    'HEAD',
-    'OPTIONS',
-  ];
+  static const _methods = [DioLensSimulationMatch.anyMethod, ...httpMethods];
 
   @override
   void initState() {
@@ -220,12 +265,34 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
       );
       _preset = seed == null ? null : SimulationMatchPreset.endpoint;
       _advanced = seed == null;
+      if (seed?.operation != null) {
+        _graphqlPreset = _GraphQLPreset.operation;
+        _draft = _draft.copyWith(
+          kind: DioLensSimulationKind.graphql,
+          match: _graphqlMatchFor(_GraphQLPreset.operation, seed!),
+          behavior: DioLensSimulationBehavior.mockResponse,
+          statusCode: 200,
+          bodyType: DioLensSimulatedBodyType.json,
+          graphqlErrors: const [
+            DioLensGraphQLError(
+              message: 'Simulated error',
+              code: 'INTERNAL_SERVER_ERROR',
+            ),
+          ],
+        );
+      }
       _draft = _draft.copyWith(name: _defaultName(_draft.match));
     }
     _name = TextEditingController(text: _draft.name);
     _host = TextEditingController(text: _draft.match.host);
     _path = TextEditingController(text: _draft.match.path);
     _client = TextEditingController(text: _draft.match.client ?? '');
+    _operationName = TextEditingController(
+      text: _draft.match.operationName ?? '',
+    );
+    if (rule != null && rule.isGraphQL && _seed?.operation != null) {
+      _graphqlPreset = _graphqlPresetOf(rule.match);
+    }
   }
 
   @override
@@ -234,6 +301,7 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
     _host.dispose();
     _path.dispose();
     _client.dispose();
+    _operationName.dispose();
     super.dispose();
   }
 
@@ -278,7 +346,101 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
     };
   }
 
+  static _GraphQLPreset? _graphqlPresetOf(DioLensSimulationMatch m) {
+    final name = (m.operationName ?? '').trim().isNotEmpty;
+    final type = (m.operationType ?? '').isNotEmpty;
+    if (name) return _GraphQLPreset.operation;
+    if (type) return _GraphQLPreset.type;
+    return _GraphQLPreset.any;
+  }
+
+  static DioLensSimulationMatch _graphqlMatchFor(
+    _GraphQLPreset preset,
+    SimulationSeed seed,
+  ) {
+    final base = DioLensSimulationMatch(
+      host: seed.host,
+      path: seed.path,
+      graphqlOnly: true,
+    );
+    final op = seed.operation;
+    return switch (preset) {
+      _GraphQLPreset.operation when op != null => base.copyWith(
+        operationType: op.type,
+        operationName: op.name,
+      ),
+      _GraphQLPreset.type when op != null => base.copyWith(
+        operationType: op.type,
+      ),
+      _ => base,
+    };
+  }
+
+  void _pickGraphQLPreset(_GraphQLPreset preset) {
+    final seed = _seed;
+    if (seed == null) return;
+    _graphqlPreset = preset;
+    final match = _graphqlMatchFor(preset, seed);
+    _operationName.text = match.operationName ?? '';
+    _setMatch(match.copyWith(client: _draft.match.client));
+  }
+
+  /// Switches the rule between HTTP and GraphQL.
+  void _setKind(DioLensSimulationKind kind) {
+    if (kind == _draft.kind) return;
+    final seed = _seed;
+    if (kind == DioLensSimulationKind.graphql) {
+      final preset = seed?.operation == null ? null : _GraphQLPreset.operation;
+      _graphqlPreset = preset;
+      final match = preset != null
+          ? _graphqlMatchFor(
+              preset,
+              seed!,
+            ).copyWith(client: _draft.match.client)
+          : _draft.match.copyWith(graphqlOnly: true);
+      _operationName.text = match.operationName ?? '';
+      setState(() {
+        _draft = _draft.copyWith(kind: kind);
+        if (_draft.behavior == DioLensSimulationBehavior.mockResponse) {
+          _draft = _draft.copyWith(bodyType: DioLensSimulatedBodyType.json);
+        }
+      });
+      _setMatch(match);
+    } else {
+      _graphqlPreset = null;
+      _operationName.text = '';
+      setState(() => _draft = _draft.copyWith(kind: kind));
+      _setMatch(
+        _draft.match.copyWith(
+          graphqlOnly: false,
+          clearOperationType: true,
+          clearOperationName: true,
+        ),
+      );
+    }
+  }
+
+  /// Operation names offered: the request's and the other rules'.
+  List<String> get _operationSuggestions {
+    final names = <String>[];
+    void add(String? n) {
+      if (n != null && n.trim().isNotEmpty && !names.contains(n.trim())) {
+        names.add(n.trim());
+      }
+    }
+
+    add(_seed?.operation?.name);
+    for (final r in widget.store.state.value.rules) {
+      add(r.match.operationName);
+    }
+    return names;
+  }
+
   static String _defaultName(DioLensSimulationMatch m) {
+    if (m.isGraphQL) {
+      final op = m.operationLabel;
+      return op == 'GraphQL' ? 'GraphQL ${m.path}' : op;
+    }
     final method = m.method == DioLensSimulationMatch.anyMethod
         ? ''
         : '${m.method} ';
@@ -609,7 +771,18 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
             },
           ),
           const SimulationSectionLabel('Which requests'),
-          if (_seed case final seed?)
+          SimulationSegmented<DioLensSimulationKind>(
+            options: DioLensSimulationKind.values,
+            selected: d.kind,
+            labelOf: (k) => switch (k) {
+              DioLensSimulationKind.http => 'HTTP',
+              DioLensSimulationKind.graphql => 'GraphQL',
+            },
+            onChanged: _setKind,
+          ),
+          const SizedBox(height: 8),
+          if (d.isGraphQL) ..._graphqlMatch(theme),
+          if (_seed case final seed? when !d.isGraphQL)
             for (final preset in SimulationMatchPreset.values)
               SimulationChoiceCard(
                 title: switch (preset) {
@@ -649,6 +822,9 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
             ),
             const SimulationFieldLabel('Host'),
             TextField(
+              autocorrect: false,
+              smartQuotesType: SmartQuotesType.disabled,
+              smartDashesType: SmartDashesType.disabled,
               controller: _host,
               keyboardType: TextInputType.url,
               textDirection: TextDirection.ltr,
@@ -667,6 +843,9 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
             ),
             const SimulationFieldLabel('Path'),
             TextField(
+              autocorrect: false,
+              smartQuotesType: SmartQuotesType.disabled,
+              smartDashesType: SmartDashesType.disabled,
               controller: _path,
               keyboardType: TextInputType.url,
               textDirection: TextDirection.ltr,
@@ -716,6 +895,9 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
               ),
             ),
             TextField(
+              autocorrect: false,
+              smartQuotesType: SmartQuotesType.disabled,
+              smartDashesType: SmartDashesType.disabled,
               controller: _client,
               textDirection: TextDirection.ltr,
               style: theme.monoTextStyle.copyWith(fontSize: 13),
@@ -733,6 +915,9 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
                     query: _draft.match.query,
                     treatIdsAsWildcards: _draft.match.treatIdsAsWildcards,
                     client: v.trim().isEmpty ? null : v.trim(),
+                    graphqlOnly: _draft.match.graphqlOnly,
+                    operationType: _draft.match.operationType,
+                    operationName: _draft.match.operationName,
                   ),
                 ),
               ),
@@ -763,6 +948,31 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
             onChanged: (rw) =>
                 setState(() => _draft = _draft.copyWith(request: rw)),
           ),
+          if (d.isGraphQL && d.callsServer) ...[
+            const SimulationFieldLabel('GraphQL variables'),
+            SimulationHeaderEditor(
+              edits: d.request.variables,
+              kind: SimulationEditKind.variables,
+              original: _seed?.variables ?? const {},
+              onChanged: (e) => setState(
+                () => _draft = _draft.copyWith(
+                  request: _draft.request.copyWith(variables: e),
+                ),
+              ),
+            ),
+            const SimulationFieldLabel('Send as'),
+            SimulationGraphQLSendAs(
+              sendAs: d.request.sendAs,
+              hasUploads: _seed?.hasUploads ?? false,
+              onChanged: (a) => setState(
+                () => _draft = _draft.copyWith(
+                  request: a == null
+                      ? _draft.request.copyWith(clearSendAs: true)
+                      : _draft.request.copyWith(sendAs: a),
+                ),
+              ),
+            ),
+          ],
           const SimulationSectionLabel('What happens'),
           _BehaviorGrid(selected: d.behavior, onChanged: _setBehavior),
           if (network) ..._networkPanel(theme) else ..._responsePanel(),
@@ -777,6 +987,96 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
         ],
       ),
     );
+  }
+
+  List<Widget> _graphqlMatch(DioLensTheme theme) {
+    final d = _draft;
+    final seed = _seed;
+    final op = seed?.operation;
+    return [
+      if (seed != null && op != null)
+        for (final preset in _GraphQLPreset.values)
+          SimulationChoiceCard(
+            title: switch (preset) {
+              _GraphQLPreset.operation =>
+                op.name == null
+                    ? 'This anonymous ${op.type}'
+                    : 'This operation',
+              _GraphQLPreset.type => 'Any ${op.type}',
+              _GraphQLPreset.any => 'Any GraphQL request',
+            },
+            badge: preset == _GraphQLPreset.operation ? 'Default' : null,
+            subtitle: _graphqlMatchFor(preset, seed).label,
+            monoSubtitle: true,
+            selected: _graphqlPreset == preset,
+            onTap: () => _pickGraphQLPreset(preset),
+          ),
+      const SimulationFieldLabel('Operation type'),
+      SimulationSegmented<String?>(
+        options: const [null, 'query', 'mutation'],
+        selected: d.match.operationType,
+        labelOf: (t) => t ?? 'Any',
+        onChanged: (t) {
+          _graphqlPreset = null;
+          _setMatch(
+            t == null
+                ? d.match.copyWith(clearOperationType: true)
+                : d.match.copyWith(operationType: t),
+          );
+        },
+      ),
+      SimulationFieldLabel(
+        'Operation name',
+        trailing: Text(
+          'Optional',
+          style: TextStyle(fontSize: 11, color: theme.textFaint),
+        ),
+      ),
+      TextField(
+        autocorrect: false,
+        smartQuotesType: SmartQuotesType.disabled,
+        smartDashesType: SmartDashesType.disabled,
+        controller: _operationName,
+        textDirection: TextDirection.ltr,
+        style: theme.monoTextStyle.copyWith(fontSize: 13),
+        decoration: const InputDecoration(
+          isDense: true,
+          hintText: 'Any operation',
+          helperText: 'Matched exactly, e.g. GetUser',
+        ),
+        onChanged: (v) {
+          _graphqlPreset = null;
+          _setMatch(
+            v.trim().isEmpty
+                ? _draft.match.copyWith(clearOperationName: true)
+                : _draft.match.copyWith(operationName: v.trim()),
+            syncFields: false,
+          );
+        },
+      ),
+      if (_operationSuggestions
+              .where((n) => n != d.match.operationName)
+              .toList()
+          case final names when names.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final n in names)
+              ActionChip(
+                label: Text(n, textDirection: TextDirection.ltr),
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  _graphqlPreset = null;
+                  _operationName.text = n;
+                  _setMatch(_draft.match.copyWith(operationName: n));
+                },
+              ),
+          ],
+        ),
+      ],
+    ];
   }
 
   String? get _attention {
@@ -935,7 +1235,8 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
               setState(() => _draft = _draft.copyWith(responseHeaders: edits)),
         ),
       ),
-      if (madeUpBody) ...[
+      if (d.buildsGraphQLResponse) ..._graphqlResponse(),
+      if (madeUpBody && !d.buildsGraphQLResponse) ...[
         const SimulationFieldLabel('Response body'),
         if (_noBody && d.bodyType != DioLensSimulatedBodyType.none)
           SimulationNote(
@@ -973,6 +1274,51 @@ class _SimulationEditorSheetState extends State<SimulationEditorSheet> {
           ),
         ),
       ],
+    ];
+  }
+
+  List<Widget> _graphqlResponse() {
+    final d = _draft;
+    final hasErrors = d.graphqlErrors.any((e) => e.message.trim().isNotEmpty);
+    return [
+      const SimulationFieldLabel('Data'),
+      if (hasErrors && !d.graphqlPartial)
+        const SimulationNote(
+          'With errors the data is sent as null; turn on Partial data to send '
+          'it too',
+        ),
+      SimulationBodyEditor(
+        key: const ValueKey('graphql-data'),
+        body: DioLensSimulatedBody(text: d.body),
+        tools: widget.store.tools,
+        types: const [DioLensSimulatedBodyType.json],
+        templateFor: (_) => '{\n  \n}',
+        onChanged: (b) => setState(
+          () => _draft = _draft.copyWith(
+            bodyType: DioLensSimulatedBodyType.json,
+            body: b.text,
+          ),
+        ),
+      ),
+      const SimulationFieldLabel('Errors'),
+      SimulationGraphQLErrorsEditor(
+        errors: d.graphqlErrors,
+        onChanged: (e) =>
+            setState(() => _draft = _draft.copyWith(graphqlErrors: e)),
+      ),
+      if (d.graphqlErrors.isNotEmpty)
+        SettingsRow(
+          title: 'Partial data',
+          description: 'Send the data next to the errors',
+          control: DioLensSwitch(
+            value: d.graphqlPartial,
+            semanticLabel: 'Partial data',
+            onChanged: (v) =>
+                setState(() => _draft = _draft.copyWith(graphqlPartial: v)),
+          ),
+        ),
+      const SimulationFieldLabel('Preview'),
+      SimulationGraphQLPreview(rule: d),
     ];
   }
 

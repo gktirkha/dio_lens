@@ -1,3 +1,67 @@
+## 5.0.0
+
+- **Breaking:** `themeMode` now defaults to `ThemeMode.system`; it was
+  dark. Pass `themeMode: ThemeMode.dark` to keep the old look.
+- **Breaking:** a GraphQL answer with errors now counts as failed in badges,
+  filters, stats and the banner, even with a 2xx status. Turn off
+  `graphqlErrorsAreFailures` to count only HTTP failures.
+- **GraphQL support.** Works with `dio_graphql` and with plain Dio.
+  - **Detection.** GraphQL requests are recognised from `dio_graphql`'s
+    `gql.*` extras, or else from the request itself: a JSON, form or
+    multipart (uploads) body, or the URL, over any HTTP method (GET, POST,
+    PUT, PATCH, DELETE, QUERY, HEAD, OPTIONS). The operation type and name
+    are read from the document when there are no extras.
+  - **List.** GraphQL requests get a GQL badge and show their operation
+    (`query Users`) instead of the path. A new All / HTTP / GQL switch picks
+    which requests are listed; `DioLensSettings.requestKinds` (code only)
+    chooses its tabs and their order, and a single kind hides the switch.
+  - **Detail.** Collapsible Document, Variables, Data and Extensions boxes, a
+    result summary (success, partial, error, no GraphQL body or invalid) and
+    an errors box with code, path and locations. The banner shows the
+    operation.
+  - **Retries.** When `dio_graphql` retries a request, the earlier attempt is
+    marked "retried" instead of staying pending. Replay counts as a fresh
+    call.
+  - **Failures.** New `graphqlErrorsAreFailures` setting, on by default (see
+    above).
+  - **Privacy.** New `redactedVariables` setting (`password`, `token` and
+    `secret` by default) masks GraphQL variables by name, at any depth and
+    in any case, wherever headers and query parameters are masked.
+  - **Console logs** print the operation, its retry number, masked variables,
+    uploads and the document, and list GraphQL errors before the body.
+  - **Stats.** A GraphQL operations panel shows count, average latency,
+    failures and partial results. The endpoint lists rank each named
+    operation on its own row.
+- **GraphQL simulation.** Rules can match GraphQL requests by operation type
+  and name, and answer with GraphQL errors (message, code, path), partial
+  data and any HTTP status. They can also change the variables, and change
+  how the request is sent: the method, with the query in the URL (with
+  `Apollo-Require-Preflight`) or in the body; uploads stay multipart. The
+  editor has GraphQL presets, operation suggestions and an errors editor
+  with code chips. "Sent as" shows the URL decoded. Rules saved before this
+  version stay HTTP rules.
+- **Docs and example.** A README GraphQL section covers the `dio_graphql`
+  extras Dio Lens reads, how other requests are recognised, and that
+  subscriptions don't appear; another covers GraphQL rules. The example app
+  has a GraphQL section, answered by simulation rules, with success, URL,
+  partial, upload, 401, error and redacted-variable requests.
+- **Detail improvements.**
+  - The raw view shows `\n` inside strings as real line breaks. Tap Copy for
+    the exact JSON, or long-press it for the version with line breaks.
+  - Raw sections start open.
+  - Opened sections, folds and the Pretty/Raw choice no longer reset when
+    they scroll or tab out of view.
+  - cURL uses `-I` for HEAD requests.
+- **Fix.** Code and JSON fields in the simulation editor turn off iOS smart
+  quotes and dashes, which broke typed JSON (`"u2"` became `“u2”`).
+- New API: `DioLensRequestKind`; `DioLensSettings.requestKinds`,
+  `.redactedVariables` and `.graphqlErrorsAreFailures`;
+  `DioLensSimulationKind`; `DioLensSimulationRule.graphql`, `.kind`,
+  `.graphqlErrors` and `.graphqlPartial`; `DioLensSimulationMatch.graphqlOnly`,
+  `.operationType` and `.operationName`; `DioLensGraphQLError`,
+  `DioLensGraphQLSendAs`, `DioLensGraphQLTransport` and
+  `DioLensGraphQLOperation`; `DioLensRequestRewrite.variables` and `.sendAs`.
+
 ## 4.0.0
 
 - **Breaking:** `DioLensSimulatedBodyType` gains `urlEncoded`, `multipart`

@@ -5,6 +5,9 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../graphql/data/graphql_request_reader.dart';
+import '../../graphql/domain/entities/graphql_info_entity.dart';
+import '../../graphql/domain/entities/graphql_payload.dart';
 import '../domain/entities/dio_lens_simulation_rule.dart';
 import '../domain/entities/request_simulation_entity.dart';
 import '../domain/utils/simulation_labels.dart';
@@ -59,10 +62,14 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
     }
     // Await only while loading: once loaded, rules are read synchronously.
     if (!store.isLoaded) await store.ready;
+    final graphql = GraphQLRequestReader.info(options);
     final rule = store.take(
       options.method,
       options.uri,
       client: options.extra[clientKey] as String?,
+      operation: graphql == null
+          ? null
+          : (type: graphql.type, name: graphql.name),
     );
     if (rule == null) return inner.fetch(options, requestStream, cancelFuture);
 
@@ -104,7 +111,7 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
       ),
       DioLensSimulationBehavior.malformedBody when rule.corruptRealResponse =>
         _corrupt(rule, sent, sentStream, cancelFuture),
-      _ => _madeUp(rule, options, requestStream),
+      _ => _madeUp(rule, options, requestStream, keys: graphql?.keys),
     };
   }
 
@@ -262,8 +269,9 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
   Future<ResponseBody> _madeUp(
     DioLensSimulationRule rule,
     RequestOptions options,
-    Stream<Uint8List>? requestStream,
-  ) async {
+    Stream<Uint8List>? requestStream, {
+    GraphQLKeyNames? keys,
+  }) async {
     await _drain(requestStream);
     final malformed = rule.behavior == DioLensSimulationBehavior.malformedBody;
     final status =
@@ -276,6 +284,16 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
       contentType = rule.malformedBody == DioLensMalformedBody.html
           ? 'text/html; charset=utf-8'
           : 'application/json; charset=utf-8';
+    } else if (rule.buildsGraphQLResponse) {
+      final k = keys ?? const GraphQLKeyNames();
+      body = utf8.encode(
+        rule.graphqlResponseBody(
+          dataKey: k.data,
+          errorsKey: k.errors,
+          errorCodeKey: k.errorCode,
+        ),
+      );
+      contentType = 'application/json; charset=utf-8';
     } else {
       final encoded = await encodeSimulatedBody(rule.responseBody);
       body = encoded.bytes;
@@ -313,12 +331,47 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
   ) async {
     final rw = rule.request;
     final uri = options.uri;
-    final target = rw.applyToUri(uri, pattern: rule.match.path);
+    var target = rw.applyToUri(uri, pattern: rule.match.path);
 
     final headers = <String, dynamic>{...options.headers};
     var stream = requestStream;
     Object? shownBody;
     String? bodyType;
+    var bodyReplaced = rw.body != null;
+    String? graphqlMethod;
+    if (rule.isGraphQL && rw.changesGraphQL && rw.body == null) {
+      if (graphqlResend(rule, options, uri: target) case final resend?) {
+        graphqlMethod = resend.method;
+        if (resend.query case final query?) {
+          target = Uri(
+            scheme: target.scheme,
+            host: target.host,
+            port: target.hasPort ? target.port : null,
+            path: target.path,
+            queryParameters: query.isEmpty ? null : query,
+          );
+        }
+        if (resend.json case final json?) {
+          await _drain(requestStream);
+          final bytes = utf8.encode(jsonEncode(json));
+          stream = Stream.value(Uint8List.fromList(bytes));
+          shownBody = json;
+          bodyType = Headers.jsonContentType;
+          bodyReplaced = true;
+          _setHeader(headers, Headers.contentTypeHeader, bodyType);
+          _setHeader(headers, Headers.contentLengthHeader, '${bytes.length}');
+        } else if (resend.query != null) {
+          // The operation moved to the URL: no body is sent.
+          await _drain(requestStream);
+          stream = null;
+          bodyReplaced = true;
+          _setHeader(headers, Headers.contentTypeHeader, null);
+          _setHeader(headers, Headers.contentLengthHeader, null);
+          // Servers with CSRF prevention (Apollo) refuse a GET without it.
+          _setHeader(headers, 'Apollo-Require-Preflight', 'true');
+        }
+      }
+    }
     if (rw.body case final body?) {
       await _drain(requestStream);
       final encoded = await encodeSimulatedBody(body);
@@ -348,9 +401,11 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
           );
       }
     }
-    final method = (rw.method ?? '').trim().isEmpty
-        ? options.method
-        : rw.method!.trim().toUpperCase();
+    final method =
+        graphqlMethod ??
+        ((rw.method ?? '').trim().isEmpty
+            ? options.method
+            : rw.method!.trim().toUpperCase());
     final sent = options.copyWith(
       method: method,
       baseUrl: '',
@@ -373,10 +428,94 @@ class DioLensSimulationAdapter implements HttpClientAdapter {
         },
         body: shownBody,
         contentType: bodyType,
-        bodyReplaced: rw.body != null,
+        bodyReplaced: bodyReplaced,
         changes: rw.changes,
       ),
     );
+  }
+
+  /// How a GraphQL [rule] re-sends [options]: the method, and either the
+  /// query parameters to send (the operation in the URL, no body) or the JSON
+  /// body to send (the operation in the body; the URL keeps its other
+  /// parameters). [uri] is the URL sent, after the rule's other changes;
+  /// [options]' own by default. Null when [options] carries no readable GraphQL payload.
+  /// A multipart upload keeps its body: only the method changes, and its
+  /// variables stay as sent.
+  static ({
+    String method,
+    Map<String, String>? query,
+    Map<String, dynamic>? json,
+  })?
+  graphqlResend(
+    DioLensSimulationRule rule,
+    RequestOptions options, {
+    Uri? uri,
+  }) {
+    final rw = rule.request;
+    final keys =
+        GraphQLRequestReader.info(options)?.keys ?? const GraphQLKeyNames();
+    final payload = GraphQLRequestReader.payload(options, keys: keys);
+    if (payload == null) return null;
+    final method = (rw.sendAs?.method ?? options.method).toUpperCase();
+    if (payload.transport == GraphQLTransport.multipart) {
+      return (method: method, query: null, json: null);
+    }
+
+    final variables = <String, dynamic>{...?payload.variables};
+    for (final edit in enabledEdits(rw.variables)) {
+      final name = edit.name.trim();
+      if (edit.op == DioLensHeaderOp.remove) {
+        variables.remove(name);
+      } else {
+        variables[name] = _jsonValue(edit.value);
+      }
+    }
+    final transport =
+        rw.sendAs?.effectiveTransport ??
+        (payload.transport == GraphQLTransport.url
+            ? DioLensGraphQLTransport.url
+            : DioLensGraphQLTransport.body);
+
+    // The URL's own parameters, without the GraphQL ones.
+    final params = <String, String>{
+      for (final e in (uri ?? options.uri).queryParameters.entries)
+        if (e.key != keys.query &&
+            e.key != keys.operationName &&
+            e.key != keys.variables)
+          e.key: e.value,
+    };
+    final name = payload.operationName;
+    if (transport == DioLensGraphQLTransport.url) {
+      return (
+        method: method,
+        query: {
+          ...params,
+          keys.query: payload.document,
+          if (name != null && name.isNotEmpty) keys.operationName: name,
+          if (variables.isNotEmpty) keys.variables: jsonEncode(variables),
+        },
+        json: null,
+      );
+    }
+    return (
+      method: method,
+      // The URL loses the operation, keeping any other parameter.
+      query: payload.transport == GraphQLTransport.url ? params : null,
+      json: {
+        keys.query: payload.document,
+        if (name != null && name.isNotEmpty) keys.operationName: name,
+        if (variables.isNotEmpty) keys.variables: variables,
+      },
+    );
+  }
+
+  /// [text] read as JSON; plain text when it is not JSON.
+  static Object? _jsonValue(String text) {
+    try {
+      return jsonDecode(text);
+    } on FormatException {
+      return text;
+    }
   }
 
   static String? _header(Map<String, dynamic> headers, String name) {

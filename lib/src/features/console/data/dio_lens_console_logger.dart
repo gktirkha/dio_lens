@@ -1,8 +1,16 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/utils/format_utils.dart';
+import '../../graphql/data/graphql_request_reader.dart';
+import '../../graphql/domain/entities/graphql_info_entity.dart';
+import '../../graphql/domain/entities/graphql_payload.dart';
+import '../../graphql/domain/entities/graphql_result.dart';
+import '../../graphql/domain/utils/graphql_document.dart';
+import '../../graphql/domain/utils/graphql_variable_redactor.dart';
 import '../../settings/domain/entities/dio_lens_settings.dart';
 import '../../settings/domain/enums/dio_lens_redaction_target.dart';
 import '../../settings/domain/utils/request_redactor.dart';
@@ -35,10 +43,14 @@ class DioLensConsoleLogger {
   /// Logs a request.
   void logRequest(RequestOptions options, DioLensSettings dioSettings) {
     if (!_settings.request) return;
+    final graphql = _graphql(options);
 
     _printBoxed(
-      header: _withState('REQUEST', '${options.method} '),
-      text: _maskUrl(options.uri, dioSettings),
+      header: _withState(
+        'REQUEST',
+        '${options.method}${_operation(graphql, retries: true)} ',
+      ),
+      text: _maskUrl(options.uri, dioSettings, graphql),
     );
 
     if (_settings.requestHeader) {
@@ -50,6 +62,17 @@ class DioLensConsoleLogger {
               target: DioLensRedactionTarget.console,
             )
             ? RequestRedactor.mask
+            : graphql != null &&
+                  key == graphql.keys.variables &&
+                  value is String
+            ? GraphQLVariableRedactor.variablesText(
+                value,
+                isRedacted: (name) => dioSettings.isVariableRedacted(
+                  name,
+                  target: DioLensRedactionTarget.console,
+                ),
+                mask: RequestRedactor.mask,
+              )
             : value;
       });
       if (queryParams.isNotEmpty) {
@@ -81,12 +104,22 @@ class DioLensConsoleLogger {
 
       _printMapAsTable(reqHeaders, header: _withState('REQUEST', 'Headers'));
       if (options.extra.isNotEmpty) {
+        // dio_graphql's `gql.*` keys are shown as the GraphQL section.
         final extra = Map<String, dynamic>.from(options.extra)
           ..remove(_timeStampKey)
-          ..remove('dio_lens_capture');
+          ..remove('dio_lens_capture')
+          ..removeWhere((key, _) => key.startsWith('gql.'));
         if (extra.isNotEmpty) {
           _printMapAsTable(extra, header: _withState('REQUEST', 'Extras'));
         }
+      }
+    }
+
+    if (_settings.requestBody) {
+      final payload = graphql == null ? null : _payload(options, graphql);
+      if (payload != null) {
+        _printGraphQLRequest(graphql!, payload, dioSettings);
+        return;
       }
     }
 
@@ -141,13 +174,14 @@ class DioLensConsoleLogger {
   /// Logs a response.
   void logResponse(Response response, DioLensSettings dioSettings) {
     if (!_settings.responseBody && !_settings.responseHeader) return;
+    final graphql = _graphql(response.requestOptions);
 
     _printBoxed(
       header: _withState(
         'RESPONSE',
-        '${_simulated(response.requestOptions)}${response.requestOptions.method} ║ Status: ${response.statusCode} ${response.statusMessage ?? ''}  ║ Time: ${_calculateTimeDifference(response.requestOptions.extra)} ms',
+        '${_simulated(response.requestOptions)}${response.requestOptions.method}${_operation(graphql)} ║ Status: ${response.statusCode} ${response.statusMessage ?? ''}${_graphqlResult(graphql, response.data, response.requestOptions.method)}  ║ Time: ${_calculateTimeDifference(response.requestOptions.extra)} ms',
       ),
-      text: _maskUrl(response.requestOptions.uri, dioSettings),
+      text: _maskUrl(response.requestOptions.uri, dioSettings, graphql),
     );
 
     if (_settings.responseHeader) {
@@ -170,6 +204,7 @@ class DioLensConsoleLogger {
     }
 
     if (_settings.responseBody) {
+      _printGraphQLErrors('RESPONSE', graphql, response.data, dioSettings);
       logPrint('╔ ${_withState('RESPONSE', 'Body')}');
       _printPaddedResponse(response, dioSettings);
       _printLine('╚');
@@ -179,6 +214,8 @@ class DioLensConsoleLogger {
   /// Logs an error.
   void logError(DioException err, DioLensSettings dioSettings) {
     if (!_settings.error) return;
+    final graphql = _graphql(err.requestOptions);
+    final operation = _operation(graphql);
 
     if (err.type == DioExceptionType.badResponse) {
       final response = err.response;
@@ -186,14 +223,15 @@ class DioLensConsoleLogger {
       _printBoxed(
         header: _withState(
           'ERROR',
-          '${_simulated(err.requestOptions)}DioError ║ Status: ${response?.statusCode} ${response?.statusMessage ?? ''} ║ Time: ${_calculateTimeDifference(err.requestOptions.extra)} ms',
+          '${_simulated(err.requestOptions)}DioError$operation ║ Status: ${response?.statusCode} ${response?.statusMessage ?? ''}${_graphqlResult(graphql, response?.data, err.requestOptions.method)} ║ Time: ${_calculateTimeDifference(err.requestOptions.extra)} ms',
         ),
-        text: uri == null ? null : _maskUrl(uri, dioSettings),
+        text: uri == null ? null : _maskUrl(uri, dioSettings, graphql),
       );
 
       if (response?.data != null && _settings.responseBody) {
+        _printGraphQLErrors('ERROR', graphql, response!.data, dioSettings);
         logPrint('╔ ${_withState('ERROR', err.type.toString())}');
-        _printResponse(response!, dioSettings);
+        _printResponse(response, dioSettings);
         _printLine('╚');
 
         if (_settings.responseHeader && response.headers.map.isNotEmpty) {
@@ -223,11 +261,12 @@ class DioLensConsoleLogger {
       _printBoxed(
         header: _withState(
           'ERROR',
-          '${_simulated(err.requestOptions)}DioError ║ ${err.type}',
+          '${_simulated(err.requestOptions)}DioError$operation ║ ${err.type}',
         ),
         text: err.message,
       );
       if (err.response?.data != null && _settings.responseBody) {
+        _printGraphQLErrors('ERROR', graphql, err.response!.data, dioSettings);
         logPrint('╔ ${_withState('ERROR', 'Body')}');
         _printPaddedResponse(err.response!, dioSettings);
         _printLine('╚');
@@ -235,9 +274,157 @@ class DioLensConsoleLogger {
     }
   }
 
-  /// [uri] with the values of redacted query parameters masked.
-  String _maskUrl(Uri uri, DioLensSettings settings) {
+  /// The GraphQL info of a request, from dio_graphql's extras or its body;
+  /// null when it is not GraphQL.
+  static GraphQLInfoEntity? _graphql(RequestOptions options) =>
+      GraphQLRequestReader.info(options);
+
+  /// The GraphQL document, variables and uploads a request sent; null when
+  /// its body cannot be read.
+  static GraphQLPayload? _payload(
+    RequestOptions options,
+    GraphQLInfoEntity graphql,
+  ) => GraphQLRequestReader.payload(options, keys: graphql.keys);
+
+  /// ` ║ query Users`, with ` ║ retry #1` when [retries] and it was resent;
+  /// empty when the request is not GraphQL.
+  static String _operation(GraphQLInfoEntity? graphql, {bool retries = false}) {
+    if (graphql == null) return '';
+    final retry = retries && graphql.retries > 0
+        ? ' ║ retry #${graphql.retries}'
+        : '';
+    return ' ║ ${graphql.label}$retry';
+  }
+
+  void _printGraphQLRequest(
+    GraphQLInfoEntity graphql,
+    GraphQLPayload payload,
+    DioLensSettings settings,
+  ) {
+    logPrint('╔ ${_withState('REQUEST', 'GraphQL')}');
+    logPrint('╟ operation: ${graphql.label}');
+    final variables = payload.variables;
+    if (variables != null && variables.isNotEmpty) {
+      final masked = GraphQLVariableRedactor.variables(
+        variables,
+        isRedacted: (name) => settings.isVariableRedacted(
+          name,
+          target: DioLensRedactionTarget.console,
+        ),
+        mask: RequestRedactor.mask,
+      );
+      _printJsonKV(
+        'variables',
+        _redactMap(masked! as Map<dynamic, dynamic>, settings),
+      );
+    }
+    for (final upload in payload.uploads) {
+      final size = upload.size == null
+          ? ''
+          : ' (${FormatUtils.bytes(upload.size)})';
+      final paths = upload.paths.isEmpty ? '' : ' → ${upload.paths.join(', ')}';
+      logPrint('╟ upload: ${upload.filename ?? upload.part}$size$paths');
+    }
+    logPrint('╟ document:');
+    for (final line in _dedent(GraphQLDocument.format(payload.document))) {
+      _printBlock(line);
+    }
+    _printLine('╚');
+  }
+
+  /// ` · PARTIAL (1 error: BAD_USER_INPUT at addTags)` after the status when
+  /// a GraphQL answer has errors or is not GraphQL; empty otherwise.
+  static String _graphqlResult(
+    GraphQLInfoEntity? graphql,
+    Object? body,
+    String method,
+  ) {
+    if (graphql == null) return '';
+    final result = GraphQLResult.read(
+      body,
+      keys: graphql.keys,
+      method: method,
+      fromDioGraphql: graphql.source == GraphQLSource.dioGraphql,
+    );
+    if (result == null) return '';
+    final label = switch (result.status) {
+      GraphQLStatus.none when result.headResponse => 'NO BODY (HEAD)',
+      GraphQLStatus.invalid when result.headResponse =>
+        'NOT GQL (HEAD, NO BODY)',
+      GraphQLStatus.partial => 'PARTIAL',
+      GraphQLStatus.error => 'GQL ERROR',
+      GraphQLStatus.invalid => 'NOT GQL',
+      GraphQLStatus.none => 'NO DATA',
+      GraphQLStatus.success => null,
+    };
+    if (label == null) return '';
+    final errors = result.errors;
+    if (errors.isEmpty) return ' · $label';
+    final first = errors.first;
+    final where = first.pathText == null ? '' : ' at ${first.pathText}';
+    final count = '${errors.length} error${errors.length == 1 ? '' : 's'}';
+    return ' · $label ($count: ${first.code ?? first.message}$where)';
+  }
+
+  /// The response's GraphQL errors, one per line with its code, path and
+  /// location; nothing when it has none.
+  void _printGraphQLErrors(
+    String state,
+    GraphQLInfoEntity? graphql,
+    Object? body,
+    DioLensSettings settings,
+  ) {
+    if (graphql == null) return;
+    final errors = GraphQLResult.read(body, keys: graphql.keys)?.errors;
+    if (errors == null || errors.isEmpty) return;
+    logPrint('╔ ${_withState(state, 'GraphQL errors · ${errors.length}')}');
+    for (final error in errors) {
+      final code = error.code == null ? '' : '[${error.code}] ';
+      _printKV(null, '$code${_redactString(error.message, settings)}');
+      final where = [
+        if (error.pathText case final path?) 'path: $path',
+        for (final l in error.locations) 'at ${l.line}:${l.column}',
+      ];
+      if (where.isNotEmpty) logPrint('║   ${where.join('  ')}');
+    }
+    _printLine('╚');
+  }
+
+  /// [text]'s lines with the indent shared by all but the first removed, so
+  /// a document written in an indented Dart string reads flush left.
+  static List<String> _dedent(String text) {
+    final lines = text.split('\n');
+    final rest = lines.skip(1).where((l) => l.trim().isNotEmpty);
+    if (rest.isEmpty) return lines;
+    final indent = rest
+        .map((l) => l.length - l.trimLeft().length)
+        .reduce(math.min);
+    return [
+      lines.first,
+      for (final l in lines.skip(1))
+        l.length < indent ? l.trimLeft() : l.substring(indent),
+    ];
+  }
+
+  /// [uri] with the values of redacted query parameters, and of redacted
+  /// variables in a GraphQL `variables` parameter, masked.
+  String _maskUrl(
+    Uri uri,
+    DioLensSettings settings, [
+    GraphQLInfoEntity? graphql,
+  ]) {
     if (!uri.hasQuery || uri.query.isEmpty) return uri.toString();
+    if (graphql != null) {
+      uri = GraphQLVariableRedactor.uri(
+        uri,
+        keys: graphql.keys,
+        isRedacted: (name) => settings.isVariableRedacted(
+          name,
+          target: DioLensRedactionTarget.console,
+        ),
+        mask: RequestRedactor.mask,
+      );
+    }
     final pairs = uri.query.split('&').map((pair) {
       final i = pair.indexOf('=');
       final key = Uri.decodeQueryComponent(i < 0 ? pair : pair.substring(0, i));
@@ -386,11 +573,11 @@ class DioLensConsoleLogger {
       logPrint('$pre${'═' * _settings.maxWidth}$suf');
 
   void _printKV(String? key, Object? v) {
-    final pre = '╟ $key: ';
+    final pre = key == null ? '╟ ' : '╟ $key: ';
     final msg = v.toString();
 
-    if (pre.length + msg.length > _settings.maxWidth) {
-      logPrint(pre);
+    if (pre.length + msg.length > _settings.maxWidth || msg.contains('\n')) {
+      logPrint(pre.trimRight());
       _printBlock(msg);
     } else {
       logPrint('$pre$msg');
@@ -410,66 +597,84 @@ class DioLensConsoleLogger {
     _printLine('╚');
   }
 
+  /// Prints [msg] line by line, each cut at the width and kept inside the box.
   void _printBlock(String msg) {
-    final lines = (msg.length / _settings.maxWidth).ceil();
-    if (lines == 0) return;
-    for (var i = 0; i < lines; ++i) {
-      final start = i * _settings.maxWidth;
-      final end = math.min(start + _settings.maxWidth, msg.length);
-      logPrint('║ ${msg.substring(start, end)}');
+    for (final line in msg.split('\n')) {
+      if (line.isEmpty) {
+        logPrint('║');
+        continue;
+      }
+      for (var start = 0; start < line.length; start += _settings.maxWidth) {
+        final end = math.min(start + _settings.maxWidth, line.length);
+        logPrint('║ ${line.substring(start, end)}');
+      }
     }
   }
 
+  /// `╟ key: {…}` on one line when it fits, otherwise pretty-printed below.
+  void _printJsonKV(String key, Map<String, dynamic> map) {
+    final flat = _json(map);
+    if (_settings.compact && '╟ $key: $flat'.length <= _settings.maxWidth) {
+      logPrint('╟ $key: $flat');
+      return;
+    }
+    logPrint('╟ $key:');
+    _printPrettyMap(map);
+  }
+
+  /// [value] as one-line JSON; values JSON cannot hold print as text.
+  static String _json(Object? value) =>
+      jsonEncode(value, toEncodable: (Object? o) => o.toString());
+
   String _indent([int tabCount = kInitialTab]) => tabStep * tabCount;
 
+  /// Prints [data] in braces; a list item gets a trailing comma unless
+  /// [isLast].
   void _printPrettyMap(
     Map data, {
     int initialTab = kInitialTab,
     bool isListItem = false,
     bool isLast = false,
   }) {
-    var tabs = initialTab;
-    final isRoot = tabs == kInitialTab;
-    final initialIndent = _indent(tabs);
-    tabs++;
+    final indent = _indent(initialTab);
+    final pad = isListItem ? ' ' : '';
+    logPrint('║$indent$pad{');
+    _printMapEntries(data, initialTab + 1);
+    logPrint('║$indent$pad}${isListItem && !isLast ? ',' : ''}');
+  }
 
-    if (isRoot || isListItem) logPrint('║$initialIndent{');
-
+  /// The `"key": value` lines of [data], indented by [tabs].
+  void _printMapEntries(Map data, int tabs) {
     final keys = data.keys.toList();
     for (var index = 0; index < keys.length; index++) {
-      final isLastItem = index == keys.length - 1;
       final rawKey = keys[index];
       final key = '"$rawKey"';
-      dynamic value = data[rawKey];
-
-      if (value is String) {
-        value = '"${value.replaceAll(RegExp(r'[\r\n]+'), " ")}"';
-      }
-
-      final suffix = isLastItem ? '' : ',';
+      final value = data[rawKey];
+      final suffix = index == keys.length - 1 ? '' : ',';
 
       if (value is Map) {
         if (_settings.compact && _canFlattenMap(value)) {
-          logPrint('║${_indent(tabs)} $key: $value$suffix');
+          logPrint('║${_indent(tabs)} $key: ${_json(value)}$suffix');
         } else {
           logPrint('║${_indent(tabs)} $key: {');
-          _printPrettyMap(value, initialTab: tabs);
+          _printMapEntries(value, tabs + 1);
           logPrint('║${_indent(tabs)} }$suffix');
         }
       } else if (value is List) {
         if (_settings.compact && _canFlattenList(value)) {
-          logPrint('║${_indent(tabs)} $key: $value$suffix');
+          logPrint('║${_indent(tabs)} $key: ${_json(value)}$suffix');
         } else {
           logPrint('║${_indent(tabs)} $key: [');
           _printList(value, tabs: tabs);
           logPrint('║${_indent(tabs)} ]$suffix');
         }
       } else {
-        _printValue(key, value.toString().replaceAll('\n', ''), tabs, suffix);
+        final text = value is String
+            ? '"${value.replaceAll(RegExp(r'[\r\n]+'), ' ')}"'
+            : '$value';
+        _printValue(key, text, tabs, suffix);
       }
     }
-
-    logPrint('║$initialIndent}${isListItem && !isLast ? ',' : ''}');
   }
 
   void _printValue(String key, String msg, int tabs, String suffix) {
@@ -481,14 +686,17 @@ class DioLensConsoleLogger {
         final multilineKey = i == 0 ? '$key:' : '';
         final start = i * linWidth;
         final end = math.min(start + linWidth, msg.length);
-        logPrint('║$indent $multilineKey ${msg.substring(start, end)}');
+        final tail = i == lines - 1 ? suffix : '';
+        logPrint('║$indent $multilineKey ${msg.substring(start, end)}$tail');
       }
     } else {
       logPrint('║$indent $key: $msg$suffix');
     }
   }
 
+  /// The items of [list], one level deeper than [tabs].
   void _printList(List list, {int tabs = kInitialTab}) {
+    final itemTabs = tabs + 1;
     for (var i = 0; i < list.length; i++) {
       final element = list[i];
       final isLast = i == list.length - 1;
@@ -496,31 +704,34 @@ class DioLensConsoleLogger {
 
       if (element is Map) {
         if (_settings.compact && _canFlattenMap(element)) {
-          logPrint('║${_indent(tabs)}  $element$suffix');
+          logPrint('║${_indent(itemTabs)} ${_json(element)}$suffix');
         } else {
           _printPrettyMap(
             element,
-            initialTab: tabs + 1,
+            initialTab: itemTabs,
             isListItem: true,
             isLast: isLast,
           );
         }
       } else if (element is List) {
-        logPrint('║${_indent(tabs + 2)} [');
-        _printList(element, tabs: tabs + 2);
-        logPrint('║${_indent(tabs + 2)} ]$suffix');
+        logPrint('║${_indent(itemTabs)} [');
+        _printList(element, tabs: itemTabs);
+        logPrint('║${_indent(itemTabs)} ]$suffix');
       } else {
-        logPrint('║${_indent(tabs + 2)} $element$suffix');
+        final text = element is String ? _json(element) : '$element';
+        logPrint('║${_indent(itemTabs)} $text$suffix');
       }
     }
   }
 
   bool _canFlattenMap(Map map) {
     return !map.values.any((val) => val is Map || val is List) &&
-        map.toString().length < _settings.maxWidth;
+        _json(map).length < _settings.maxWidth;
   }
 
   bool _canFlattenList(List list) {
-    return list.length < 10 && list.toString().length < _settings.maxWidth;
+    return list.length < 10 &&
+        !list.any((item) => item is Map || item is List) &&
+        _json(list).length < _settings.maxWidth;
   }
 }

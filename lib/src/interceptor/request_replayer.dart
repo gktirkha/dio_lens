@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../features/request_detail/domain/entities/request_detail_entity.dart';
+import '../features/graphql/domain/entities/graphql_info_entity.dart';
 import 'dio_lens_interceptor.dart';
 
 /// Re-sends captured requests: the original request when it is from this run,
@@ -93,7 +94,8 @@ class RequestReplayer {
       final data => data,
     },
     headers: Map.of(original.headers),
-    extra: Map.of(original.extra),
+    // A replay is a fresh call, not a GqlInterceptor retry.
+    extra: Map.of(original.extra)..remove(GraphQLExtraKeys.retries),
     cancelToken: CancelToken(),
     onSendProgress: (_, _) {},
     onReceiveProgress: (_, _) {},

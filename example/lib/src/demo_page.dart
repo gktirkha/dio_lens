@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_lens/dio_lens.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'demo_graphql.dart';
 import 'demo_requests.dart';
 
 /// The example's Material theme for [brightness].
@@ -14,10 +15,12 @@ class DemoPage extends StatelessWidget {
   DemoPage({super.key, required Dio dio, required Dio pinnedDio})
     : _methods = methodRequests(dio),
       _bodies = bodyRequests(dio),
+      _graphql = graphqlRequests(dio),
       _failures = failureRequests(dio, pinnedDio);
 
   final List<DemoRequest> _methods;
   final List<DemoRequest> _bodies;
+  final List<DemoRequest> _graphql;
   final List<DemoRequest> _failures;
 
   Future<void> _run(BuildContext context, DemoRequest request) async {
@@ -56,8 +59,12 @@ class DemoPage extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Run every request',
-            onPressed: () =>
-                _runAll(context, [..._methods, ..._bodies, ..._failures]),
+            onPressed: () => _runAll(context, [
+              ..._methods,
+              ..._bodies,
+              ..._graphql,
+              ..._failures,
+            ]),
             icon: const Icon(Icons.playlist_play_rounded),
           ),
           IconButton(
@@ -105,6 +112,20 @@ class DemoPage extends StatelessWidget {
             _RequestTile(request: r, onTap: () => _run(context, r)),
           const _SectionHeader('Bodies & statuses'),
           for (final r in _bodies)
+            _RequestTile(request: r, onTap: () => _run(context, r)),
+          _SectionHeader(
+            'GraphQL (simulated)',
+            trailing: TextButton.icon(
+              onPressed: () => _runAll(context, _graphql),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Run all'),
+            ),
+          ),
+          const Text(
+            'httpbingo is not a GraphQL server, so the GraphQL rules in the '
+            'Simulations tab answer these.',
+          ),
+          for (final r in _graphql)
             _RequestTile(request: r, onTap: () => _run(context, r)),
           _SectionHeader(
             'Failures (stack trace)',

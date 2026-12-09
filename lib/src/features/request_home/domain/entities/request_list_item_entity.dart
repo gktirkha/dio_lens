@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/enums/request_state.dart';
 import '../../../../core/enums/request_status_class.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
 import '../../../simulation/domain/entities/request_simulation_entity.dart';
 
 part 'request_list_item_entity.freezed.dart';
@@ -47,6 +48,9 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
     /// Why the request failed without a response; null otherwise.
     @JsonKey(name: 'error_type') DioExceptionType? errorType,
 
+    /// The retry number that replaced this attempt; null otherwise.
+    @JsonKey(name: 'retried_as') int? retriedAs,
+
     /// MIME type of the request body; null when there is none.
     @JsonKey(name: 'request_content_type') String? requestContentType,
 
@@ -63,6 +67,16 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
 
     /// The simulation rule that faked this request; null for real requests.
     @JsonKey(name: 'simulation') RequestSimulationEntity? simulation,
+
+    /// What Dio Lens knows about a GraphQL request; null for other requests.
+    @JsonKey(name: 'graphql') GraphQLInfoEntity? graphql,
+
+    /// The GraphQL outcome of the response; null for other requests, while
+    /// pending, after a failure without a response, or when unknown.
+    @JsonKey(name: 'graphql_status') GraphQLStatus? graphqlStatus,
+
+    /// Errors in the GraphQL response.
+    @JsonKey(name: 'graphql_error_count') @Default(0) int graphqlErrorCount,
   }) = _RequestListItemEntity;
 
   /// Reads a row stored by `toJson`.
@@ -71,6 +85,10 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
 
   /// Host of [uri].
   String get host => uri.host;
+
+  /// Short name of why the request failed: `retried` or the Dio exception
+  /// type; null when unknown.
+  String? get errorLabel => retriedAs != null ? 'retried' : errorType?.name;
 
   /// Path of [uri]; `/` when empty.
   String get path => uri.path.isEmpty ? '/' : uri.path;
@@ -104,6 +122,16 @@ abstract class RequestListItemEntity with _$RequestListItemEntity {
       null => statusClass == RequestStatusClass.success,
     },
   };
+
+  /// Whether the GraphQL answer counts as failed: a body that is not GraphQL
+  /// always does; errors do when [errorsAreFailures] (the
+  /// `graphqlErrorsAreFailures` setting).
+  bool graphqlFailed({bool errorsAreFailures = true}) =>
+      switch (graphqlStatus) {
+        GraphQLStatus.invalid => true,
+        GraphQLStatus.error || GraphQLStatus.partial => errorsAreFailures,
+        _ => false,
+      };
 
   static const Set<RequestStatusClass> _failingClasses = {
     RequestStatusClass.clientError,

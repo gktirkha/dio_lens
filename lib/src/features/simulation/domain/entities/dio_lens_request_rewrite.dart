@@ -117,6 +117,8 @@ class DioLensRequestRewrite {
     this.headers = const [],
     this.body,
     this.method,
+    this.variables = const [],
+    this.sendAs,
   });
 
   /// Reads a rewrite written by [toJson].
@@ -141,6 +143,13 @@ class DioLensRequestRewrite {
         _ => null,
       },
       method: json['method'] as String?,
+      variables: _edits(json['variables']),
+      sendAs: switch (json['send_as']) {
+        final Map<dynamic, dynamic> a => DioLensGraphQLSendAs.fromJson(
+          a.cast<String, dynamic>(),
+        ),
+        _ => null,
+      },
     );
   }
 
@@ -170,8 +179,24 @@ class DioLensRequestRewrite {
   /// A body sent instead of the app's; null keeps it.
   final DioLensSimulatedBody? body;
 
-  /// A method sent instead of the app's; null keeps it.
+  /// A method sent instead of the app's; null keeps it. For a GraphQL rule,
+  /// [sendAs] sets the method instead.
   final String? method;
+
+  /// GraphQL variable changes, for GraphQL rules: Set (or Add) puts the
+  /// variable, its value read as JSON (plain text when it is not JSON);
+  /// Remove drops it.
+  final List<DioLensHeaderEdit> variables;
+
+  /// How a GraphQL rule re-sends the operation: method, and URL or body; null
+  /// keeps how the app sent it.
+  final DioLensGraphQLSendAs? sendAs;
+
+  /// Whether the rewrite changes the GraphQL operation's encoding: variables
+  /// or [sendAs].
+  bool get changesGraphQL =>
+      sendAs != null ||
+      variables.any((e) => e.enabled && e.name.trim().isNotEmpty);
 
   /// The URL [uri] is sent to: redirected, with its path and query
   /// rewritten. [pattern] is the rule's path pattern, for `$1` captures.
@@ -258,6 +283,12 @@ class DioLensRequestRewrite {
             : '+ ${e.name}: ${e.value}',
     if (body != null) 'Body replaced',
     if (method case final m? when m.isNotEmpty) 'Method → $m',
+    for (final e in variables)
+      if (e.enabled && e.name.trim().isNotEmpty)
+        e.op == DioLensHeaderOp.remove
+            ? '− \$${e.name.trim()}'
+            : '\$${e.name.trim()} = ${e.value}',
+    if (sendAs case final a?) 'Send as ${a.label}',
   ];
 
   /// A copy with the given fields replaced; the `clear` flags set those
@@ -274,6 +305,9 @@ class DioLensRequestRewrite {
     bool clearBody = false,
     String? method,
     bool clearMethod = false,
+    List<DioLensHeaderEdit>? variables,
+    DioLensGraphQLSendAs? sendAs,
+    bool clearSendAs = false,
   }) => DioLensRequestRewrite(
     redirectScheme: redirectScheme ?? this.redirectScheme,
     redirectHost: redirectHost ?? this.redirectHost,
@@ -283,6 +317,8 @@ class DioLensRequestRewrite {
     headers: headers ?? this.headers,
     body: clearBody ? null : body ?? this.body,
     method: clearMethod ? null : method ?? this.method,
+    variables: variables ?? this.variables,
+    sendAs: clearSendAs ? null : sendAs ?? this.sendAs,
   );
 
   /// JSON for storage and export.
@@ -299,6 +335,9 @@ class DioLensRequestRewrite {
     if (headers.isNotEmpty) 'headers': [for (final e in headers) e.toJson()],
     if (body != null) 'body': body!.toJson(withBytes: withBytes),
     if (method != null) 'method': method,
+    if (variables.isNotEmpty)
+      'variables': [for (final e in variables) e.toJson()],
+    if (sendAs != null) 'send_as': sendAs!.toJson(),
   };
 
   @override
@@ -311,7 +350,9 @@ class DioLensRequestRewrite {
       listEquals(other.query, query) &&
       listEquals(other.headers, headers) &&
       other.body == body &&
-      other.method == method;
+      other.method == method &&
+      listEquals(other.variables, variables) &&
+      other.sendAs == sendAs;
 
   @override
   int get hashCode => Object.hash(
@@ -323,5 +364,7 @@ class DioLensRequestRewrite {
     Object.hashAll(headers),
     body,
     method,
+    Object.hashAll(variables),
+    sendAs,
   );
 }

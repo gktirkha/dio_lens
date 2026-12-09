@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/dio_lens_theme.dart';
 import 'dio_lens_tag.dart';
+import '../utils/http_methods.dart';
 
 /// Color-coded HTTP method label, e.g. `GET`, `POST`, `QUERY`.
 class MethodChip extends StatelessWidget {
@@ -15,15 +16,7 @@ class MethodChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
     final label = method.toUpperCase();
-    final (fg, bg) = switch (label) {
-      'GET' => (theme.methodGet, theme.methodGetBackground),
-      'POST' => (theme.methodPost, theme.methodPostBackground),
-      'PUT' => (theme.methodPut, theme.methodPutBackground),
-      'PATCH' => (theme.methodPatch, theme.methodPatchBackground),
-      'DELETE' => (theme.methodDelete, theme.methodDeleteBackground),
-      'QUERY' => (theme.methodQuery, theme.methodQueryBackground),
-      _ => (theme.pending, theme.pendingBackground),
-    };
+    final (fg, bg) = methodColors(theme, label);
 
     return DioLensTag(
       label: label,

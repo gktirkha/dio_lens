@@ -11,13 +11,18 @@ import 'overview_widgets.dart';
 /// One row of a [KeyValueBox].
 class KeyValueEntry {
   /// Creates a row, optionally [redacted] on screen and [copyRedacted] when
-  /// copied; [copyRedacted] defaults to [redacted].
+  /// copied; [copyRedacted] defaults to [redacted]. [copyText] is copied in
+  /// place of [value] when they differ, e.g. masked only for the clipboard.
   const KeyValueEntry(
     this.key,
     this.value, {
     this.redacted = false,
     bool? copyRedacted,
+    this.copyText,
   }) : copyRedacted = copyRedacted ?? redacted;
+
+  /// Copied instead of [value]; null copies [value].
+  final String? copyText;
 
   /// The row's key, e.g. a header name.
   final String key;
@@ -38,7 +43,7 @@ class KeyValueEntry {
   String get displayValue => redacted ? mask : value;
 
   /// What is copied for this row.
-  String get copyValue => copyRedacted ? mask : value;
+  String get copyValue => copyRedacted ? mask : (copyText ?? value);
 }
 
 /// Bordered box of key/value rows with a title and "Copy all". Rows copy their
@@ -78,11 +83,17 @@ class KeyValueBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
+    final radius = BorderRadius.circular(12);
     return Container(
       decoration: BoxDecoration(
         color: theme.surface2.withValues(alpha: 0.5),
+        borderRadius: radius,
+      ),
+      // The border is painted over the content, so the title row's fill does
+      // not hide it at the corners.
+      foregroundDecoration: BoxDecoration(
         border: Border.all(color: theme.border),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: radius,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(

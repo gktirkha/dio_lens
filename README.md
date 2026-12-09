@@ -28,7 +28,16 @@ sensitive values masked.
 - **Request detail** with Delete, Share, cURL and Replay buttons, and
   Overview, Request and Response tabs: collapsible
   JSON tree, raw view, form and text bodies, image previews, error details
-  with stack trace, copyable fields and a cURL command.
+  with stack trace, copyable fields and a cURL command. The raw view shows
+  `\n` inside strings as real line breaks; tap Copy for the exact JSON, or
+  long-press it for the version with line breaks.
+- **GraphQL**: requests are recognised from
+  `dio_graphql` request extras, or from
+  the request itself over any HTTP method, and get a GQL badge, the
+  operation name in the list, an All / HTTP / GQL switch, Document, Variables,
+  Data, Errors and Extensions sections, a GraphQL result summary, a GraphQL
+  operations panel in Stats, masking of sensitive variables, and
+  simulation rules that fake GraphQL data, errors and partial results.
 - **Stats**: totals, success rate, average and p95 latency, status
   distribution, and the slowest, most-failing, largest and most-called
   endpoints and top hosts.
@@ -199,8 +208,27 @@ DioLens.init(
 | `redactionTargets`     | all four                                             | Where listed headers and query parameters are masked; see [Redaction](#redaction). |
 | `redactedHeaders`      | `authorization`, `cookie`, `set-cookie`, `x-api-key` | Header names to mask, case-insensitive.                                               |
 | `redactedQueryParams`  | `token`, `apikey`, `password`                        | Query parameter names to mask, case-insensitive.                                      |
+| `redactedVariables`    | `password`, `token`, `secret`                        | GraphQL variable names to mask at any depth, case-insensitive.                        |
 | `deleteConfirmation`   | `{all}`                                              | Deletes that ask first: `single` (one request), `all` (Clear all), both or neither.   |
-| `themeMode`            | `dark`                                               | Dio Lens theme: light, dark or system.                                                |
+| `themeMode`            | `system`                                             | Dio Lens theme: light, dark or system (follows the device).                           |
+
+`requestKinds` is set in code only and is never stored. It lists the tabs of
+the All / HTTP / GQL switch, in the order you give them, and the first one is
+picked when the inspector opens. With a single kind the switch is hidden and
+the list only ever shows that kind:
+
+```dart
+settings: const DioLensSettings(
+  // GQL first, All last.
+  requestKinds: {
+    DioLensRequestKind.graphql,
+    DioLensRequestKind.http,
+    DioLensRequestKind.all,
+  },
+  // Or only GraphQL requests, with no switch:
+  // requestKinds: {DioLensRequestKind.graphql},
+),
+```
 
 Read and change settings from code:
 
@@ -212,9 +240,9 @@ await DioLens.resetSettings(); // Back to the values passed to init.
 
 ## Redaction
 
-Values of the headers and query parameters in `redactedHeaders` and
-`redactedQueryParams` are masked in the places listed in `redactionTargets`,
-any combination of:
+Values of the headers, query parameters and GraphQL variables in
+`redactedHeaders`, `redactedQueryParams` and `redactedVariables` are masked in
+the places listed in `redactionTargets`, any combination of:
 
 - **`ui`**: everything shown on screen (the request list and every detail
   tab).
@@ -224,6 +252,13 @@ any combination of:
   `onShare`.
 
 All four are on by default; an empty set turns redaction off.
+
+GraphQL variables are matched by name at any depth (`input.password` too),
+wherever the request carries them: a JSON body, JSON sent as text, form fields,
+the `operations` part of a multipart upload, and the `variables` URL
+parameter of a request sent in the URL. Any HTTP method is recognised: GET,
+POST, PUT, PATCH, DELETE, QUERY, HEAD and OPTIONS, with the operation in the
+URL or the body.
 
 ```dart
 DioLens.init(
@@ -240,6 +275,45 @@ DioLens.init(
 ```
 
 Testers can toggle each target in the settings sheet's Privacy section.
+
+## GraphQL
+
+Dio Lens recognises GraphQL requests on its own, with
+[`dio_graphql`](https://pub.dev/packages/dio_graphql) or with plain Dio:
+
+- **With dio_graphql**, the `gql.*` keys it puts in `RequestOptions.extra`
+  are read when the request is captured:
+
+  | Key                 | Used for                                                                    |
+  | ------------------- | --------------------------------------------------------------------------- |
+  | `gql.operationName` | The operation name shown in the list (`query Users`).                       |
+  | `gql.operationType` | `query` or `mutation`.                                                      |
+  | `gql.hasUploads`    | Marks a multipart upload.                                                   |
+  | `gql.keyNames`      | Custom body keys (`query`, `variables`, `data`, `errors`, the error code…). |
+  | `gql.retries`       | The retry number; the earlier attempt is marked "retried".                  |
+
+  These keys are hidden in the detail page and in console logs. Replay drops
+  `gql.retries`, so a replay counts as a fresh call.
+- **Without it**, the request itself is read: a JSON body (or JSON in a
+  string body), form fields, a multipart upload (`operations` and `map`), or
+  `query`, `operationName` and `variables` in the URL, over any HTTP method.
+  The operation type and name come from the document.
+
+A GraphQL request gets a GQL badge and its operation in the list, an All /
+HTTP / GQL switch (pick its tabs with `requestKinds`, see
+[Settings](#settings)), Document, Variables, Data, Errors and Extensions
+sections, and a result: success, partial (data and errors), error, no
+GraphQL body, or invalid (not a JSON object). Error codes are read the way
+dio_graphql reads them: `extensions[<errorCode key>]`, then the error's own
+key, then `extensions.code`.
+
+By default, an answer with GraphQL errors counts as a failed request in
+badges, filters, stats and the banner, even with a 2xx status. Turn off
+`graphqlErrorsAreFailures` (also in the settings sheet) to count only HTTP
+failures; a body that is not GraphQL always counts as failed. Variables
+named in `redactedVariables` are masked (see [Redaction](#redaction)).
+
+Subscriptions don't appear: they run over a WebSocket, not through Dio.
 
 ## Deleting requests
 
@@ -355,6 +429,46 @@ Rules passed to `init` are added once, by id, then managed in the
 Simulations tab like any other. Rules persist with the default storage; a
 custom storage keeps them in memory unless it overrides `readSimulations` and
 `writeSimulations`.
+
+### GraphQL rules
+
+A rule can be a GraphQL rule: open a GraphQL request and tap **Simulate**,
+or switch a new rule to GraphQL. It matches by operation type and name
+(either can be left empty; the editor suggests operations it has seen), and
+can:
+
+- answer with **data**, **errors** (message, code and path; the editor has
+  chips for common codes) or **partial** data with errors, with any HTTP
+  status;
+- call the server after changing the **variables** (set or remove top-level
+  ones; values are JSON) or how the request is **sent**: the method, and
+  the query in the URL (with `Apollo-Require-Preflight`) or in the body.
+  Uploads stay multipart.
+
+From code:
+
+```dart
+DioLensSimulationRule.graphql(
+  id: 'add-tags-partial',
+  match: const DioLensSimulationMatch(
+    host: 'api.example.com',
+    path: '/graphql',
+    operationType: 'mutation',
+    operationName: 'AddTags',
+  ),
+  data: '{"addTags": [{"id": "t1"}, null]}',
+  errors: const [
+    DioLensGraphQLError(
+      message: 'Tag names must be lowercase',
+      code: 'BAD_USER_INPUT',
+      path: 'addTags.1',
+    ),
+  ],
+  partial: true,
+);
+```
+
+The example app's GraphQL section is answered by rules like this one.
 
 ### Files
 

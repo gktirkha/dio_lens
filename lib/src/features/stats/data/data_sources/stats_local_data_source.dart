@@ -8,7 +8,8 @@ import '../../../simulation/data/dio_lens_simulation_store.dart';
 import 'stats_data_source.dart';
 
 /// [StatsDataSource] over the stored requests. Simulated requests are left
-/// out unless the simulation state says to include them.
+/// out unless the simulation state says to include them. Emits again when
+/// either that or the `graphqlErrorsAreFailures` setting changes.
 class StatsLocalDataSource implements StatsDataSource {
   /// Creates the data source over the store; [simulations] is null when
   /// simulation is not available.
@@ -18,13 +19,18 @@ class StatsLocalDataSource implements StatsDataSource {
   final ValueListenable<DioLensSimulationState>? _simulations;
 
   @override
+  bool get graphqlErrorsAreFailures =>
+      _store.settings.value.graphqlErrorsAreFailures;
+
+  @override
   Stream<List<RequestListItemEntity>> watchRequests() {
     final simulations = _simulations;
-    if (simulations == null) return _store.watchRequests();
+    final settings = _store.settings;
     late final StreamController<List<RequestListItemEntity>> controller;
     StreamSubscription<List<RequestListItemEntity>>? subscription;
     List<RequestListItemEntity>? latest;
-    var include = simulations.value.includeInStats;
+    var include = simulations?.value.includeInStats ?? true;
+    var errorsAreFailures = graphqlErrorsAreFailures;
     void emit() {
       final requests = latest;
       if (requests == null || controller.isClosed) return;
@@ -39,21 +45,30 @@ class StatsLocalDataSource implements StatsDataSource {
     }
 
     void onSimulations() {
-      if (simulations.value.includeInStats == include) return;
-      include = simulations.value.includeInStats;
+      final value = simulations?.value.includeInStats ?? true;
+      if (value == include) return;
+      include = value;
+      emit();
+    }
+
+    void onSettings() {
+      if (graphqlErrorsAreFailures == errorsAreFailures) return;
+      errorsAreFailures = graphqlErrorsAreFailures;
       emit();
     }
 
     controller = StreamController(
       onListen: () {
-        simulations.addListener(onSimulations);
+        simulations?.addListener(onSimulations);
+        settings.addListener(onSettings);
         subscription = _store.watchRequests().listen((requests) {
           latest = requests;
           emit();
         });
       },
       onCancel: () {
-        simulations.removeListener(onSimulations);
+        simulations?.removeListener(onSimulations);
+        settings.removeListener(onSettings);
         return subscription?.cancel();
       },
     );

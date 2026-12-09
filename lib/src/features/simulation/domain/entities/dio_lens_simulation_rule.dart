@@ -2,11 +2,18 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'dio_lens_graphql_simulation.dart';
 import 'dio_lens_request_rewrite.dart';
 import 'dio_lens_simulated_body.dart';
 
+export 'dio_lens_graphql_simulation.dart';
 export 'dio_lens_request_rewrite.dart';
 export 'dio_lens_simulated_body.dart';
+
+/// The GraphQL operation of a request, as matched by
+/// [DioLensSimulationMatch]: `query` or `mutation`, and the name, null when
+/// anonymous.
+typedef DioLensGraphQLOperation = ({String type, String? name});
 
 /// What a simulation rule does to a matching request.
 enum DioLensSimulationBehavior {
@@ -163,6 +170,9 @@ class DioLensSimulationMatch {
     this.query,
     this.treatIdsAsWildcards = false,
     this.client,
+    this.graphqlOnly = false,
+    this.operationType,
+    this.operationName,
   });
 
   /// One request exactly: [method], [host], [path] and [query].
@@ -204,6 +214,9 @@ class DioLensSimulationMatch {
         query: json['query'] as String?,
         treatIdsAsWildcards: json['ids'] as bool? ?? false,
         client: json['client'] as String?,
+        graphqlOnly: json['graphql_only'] as bool? ?? false,
+        operationType: json['operation_type'] as String?,
+        operationName: json['operation_name'] as String?,
       );
 
   /// Matches every method.
@@ -232,12 +245,43 @@ class DioLensSimulationMatch {
   /// null or empty matches every client.
   final String? client;
 
+  /// Whether only GraphQL requests match.
+  final bool graphqlOnly;
+
+  /// The GraphQL operation type to match (`query` or `mutation`); null or
+  /// empty matches every type.
+  final String? operationType;
+
+  /// The GraphQL operation name to match, exactly; null or empty matches
+  /// every name.
+  final String? operationName;
+
   bool get _hasClient => client != null && client!.trim().isNotEmpty;
 
+  bool get _hasType => operationType != null && operationType!.isNotEmpty;
+
+  bool get _hasName =>
+      operationName != null && operationName!.trim().isNotEmpty;
+
+  /// Whether the match only takes GraphQL requests: [graphqlOnly], or an
+  /// operation type or name is set.
+  bool get isGraphQL => graphqlOnly || _hasType || _hasName;
+
   /// Whether a request with [method], [uri], made by the client named
-  /// [client], matches.
-  bool matches(String method, Uri uri, {String? client}) {
+  /// [client], matches. [operation] is the request's GraphQL operation, null
+  /// when it is not GraphQL.
+  bool matches(
+    String method,
+    Uri uri, {
+    String? client,
+    DioLensGraphQLOperation? operation,
+  }) {
     if (_hasClient && this.client!.trim() != client) return false;
+    if (isGraphQL) {
+      if (operation == null) return false;
+      if (_hasType && operation.type != operationType) return false;
+      if (_hasName && operation.name != operationName!.trim()) return false;
+    }
     if (host.isEmpty || host.toLowerCase() != uri.host.toLowerCase()) {
       return false;
     }
@@ -261,10 +305,14 @@ class DioLensSimulationMatch {
     return true;
   }
 
-  /// Higher is more specific: an exact query, then an exact path, then a path
+  /// Higher is more specific: an operation name, then an operation type,
+  /// then GraphQL only, then an exact query, then an exact path, then a path
   /// pattern, then the method, then the host.
   int get specificity {
     var score = 0;
+    if (_hasName) score += 8000;
+    if (_hasType) score += 4000;
+    if (isGraphQL) score += 2000;
     if (query != null) score += 1000;
     if (path != anyPath) {
       final wild = path.split('/').where((s) => s == '*').length;
@@ -291,6 +339,14 @@ class DioLensSimulationMatch {
     if (query != null && other.query != null && query != other.query) {
       return false;
     }
+    if (_hasType && other._hasType && operationType != other.operationType) {
+      return false;
+    }
+    if (_hasName &&
+        other._hasName &&
+        operationName!.trim() != other.operationName!.trim()) {
+      return false;
+    }
     if (path == anyPath || other.path == anyPath) return true;
     final a = path.split('/'), b = other.path.split('/');
     if (a.length != b.length) return false;
@@ -300,12 +356,24 @@ class DioLensSimulationMatch {
     return true;
   }
 
-  /// `GET api.example.com/v1/users/*`, as shown in lists.
+  /// `GET api.example.com/v1/users/*`, as shown in lists; a GraphQL match
+  /// starts with its operation: `query GetUser · api.example.com/graphql`.
   String get label {
     final p = path == anyPath ? '/*' : path;
     final q = query == null || query!.isEmpty ? '' : '?$query';
     final c = _hasClient ? ' · ${client!.trim()}' : '';
+    if (isGraphQL) {
+      final m = method == anyMethod ? '' : '$method ';
+      return '$operationLabel · $m$host$p$q$c';
+    }
     return '$method $host$p$q$c';
+  }
+
+  /// `query GetUser`, `mutation *`, `* GetUser` or `GraphQL`.
+  String get operationLabel {
+    if (!_hasType && !_hasName) return 'GraphQL';
+    return '${_hasType ? operationType : '*'} '
+        '${_hasName ? operationName!.trim() : '*'}';
   }
 
   /// [path] with numeric and UUID segments as `*`.
@@ -329,6 +397,11 @@ class DioLensSimulationMatch {
     bool clearQuery = false,
     bool? treatIdsAsWildcards,
     String? client,
+    bool? graphqlOnly,
+    String? operationType,
+    bool clearOperationType = false,
+    String? operationName,
+    bool clearOperationName = false,
   }) => DioLensSimulationMatch(
     method: method ?? this.method,
     host: host ?? this.host,
@@ -336,6 +409,13 @@ class DioLensSimulationMatch {
     query: clearQuery ? null : query ?? this.query,
     treatIdsAsWildcards: treatIdsAsWildcards ?? this.treatIdsAsWildcards,
     client: client ?? this.client,
+    graphqlOnly: graphqlOnly ?? this.graphqlOnly,
+    operationType: clearOperationType
+        ? null
+        : operationType ?? this.operationType,
+    operationName: clearOperationName
+        ? null
+        : operationName ?? this.operationName,
   );
 
   /// JSON for storage and export.
@@ -346,6 +426,9 @@ class DioLensSimulationMatch {
     if (query != null) 'query': query,
     if (treatIdsAsWildcards) 'ids': true,
     if (_hasClient) 'client': client!.trim(),
+    if (graphqlOnly) 'graphql_only': true,
+    if (_hasType) 'operation_type': operationType,
+    if (_hasName) 'operation_name': operationName!.trim(),
   };
 
   @override
@@ -356,11 +439,23 @@ class DioLensSimulationMatch {
       other.path == path &&
       other.query == query &&
       other.treatIdsAsWildcards == treatIdsAsWildcards &&
-      other.client == client;
+      other.client == client &&
+      other.graphqlOnly == graphqlOnly &&
+      other.operationType == operationType &&
+      other.operationName == operationName;
 
   @override
-  int get hashCode =>
-      Object.hash(method, host, path, query, treatIdsAsWildcards, client);
+  int get hashCode => Object.hash(
+    method,
+    host,
+    path,
+    query,
+    treatIdsAsWildcards,
+    client,
+    graphqlOnly,
+    operationType,
+    operationName,
+  );
 }
 
 /// How long a simulated response waits: a fixed time, or a random time in a
@@ -531,7 +626,38 @@ class DioLensSimulationRule {
     this.lastFiredAt,
     this.createdAt,
     this.sourceRequestId,
+    this.kind = DioLensSimulationKind.http,
+    this.graphqlErrors = const [],
+    this.graphqlPartial = false,
   });
+
+  /// A GraphQL rule that answers matching operations without calling the
+  /// server: [data] (JSON text) when there are no [errors], [errors] with
+  /// `data: null`, or both when [partial].
+  factory DioLensSimulationRule.graphql({
+    required String id,
+    required DioLensSimulationMatch match,
+    String data = '',
+    List<DioLensGraphQLError> errors = const [],
+    bool partial = false,
+    int statusCode = 200,
+    String? name,
+    List<DioLensHeaderEdit> responseHeaders = const [],
+    DioLensSimulationDelay? delay,
+  }) => DioLensSimulationRule(
+    id: id,
+    name: name ?? match.label,
+    match: match.isGraphQL ? match : match.copyWith(graphqlOnly: true),
+    kind: DioLensSimulationKind.graphql,
+    behavior: DioLensSimulationBehavior.mockResponse,
+    statusCode: statusCode,
+    bodyType: DioLensSimulatedBodyType.json,
+    body: data,
+    graphqlErrors: errors,
+    graphqlPartial: partial,
+    responseHeaders: responseHeaders,
+    delay: delay,
+  );
 
   /// A rule that answers matching requests with [statusCode], without calling
   /// the server.
@@ -670,6 +796,17 @@ class DioLensSimulationRule {
       lastFiredAt: DateTime.tryParse(json['last_fired_at'] as String? ?? ''),
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
       sourceRequestId: json['source_request_id'] as String?,
+      // Rules written before GraphQL support have no kind: they are HTTP.
+      kind: _enumByName(
+        DioLensSimulationKind.values,
+        json['kind'],
+        DioLensSimulationKind.http,
+      ),
+      graphqlErrors: [
+        for (final e in json['graphql_errors'] as List? ?? const [])
+          if (e is Map) DioLensGraphQLError.fromJson(e.cast<String, dynamic>()),
+      ],
+      graphqlPartial: json['graphql_partial'] as bool? ?? false,
     );
   }
 
@@ -753,6 +890,7 @@ class DioLensSimulationRule {
         e.op == DioLensHeaderOp.remove ? e.copyWith(value: '') : e,
     ];
     final body = responseBody.trimmed;
+    final graphql = isGraphQL;
     return copyWith(
       body: body.text,
       formFields: body.fields,
@@ -763,7 +901,27 @@ class DioLensSimulationRule {
         headers: edits(request.headers),
         query: edits(request.query),
         body: request.body?.trimmed,
+        // GraphQL changes only apply to GraphQL rules.
+        variables: graphql ? edits(request.variables) : const [],
+        clearSendAs: !graphql,
+        // A GraphQL rule picks its method with Send as.
+        clearMethod: graphql && request.sendAs != null,
       ),
+      match: graphql
+          ? match
+          : match.copyWith(
+              graphqlOnly: false,
+              clearOperationType: true,
+              clearOperationName: true,
+            ),
+      graphqlErrors:
+          graphql && behavior == DioLensSimulationBehavior.mockResponse
+          ? [
+              for (final e in graphqlErrors)
+                if (e.message.trim().isNotEmpty) e,
+            ]
+          : const [],
+      graphqlPartial: graphql && graphqlPartial,
     );
   }
 
@@ -777,7 +935,12 @@ class DioLensSimulationRule {
   /// How many header and query values were exported as `[REDACTED]` and must
   /// be filled in.
   int get redactedValues =>
-      [...responseHeaders, ...request.headers, ...request.query]
+      [
+            ...responseHeaders,
+            ...request.headers,
+            ...request.query,
+            ...request.variables,
+          ]
           .where(
             (e) => e.op != DioLensHeaderOp.remove && e.value == redactedValue,
           )
@@ -821,6 +984,54 @@ class DioLensSimulationRule {
 
   /// The captured request the rule was made from, if any.
   final String? sourceRequestId;
+
+  /// HTTP or GraphQL. A GraphQL rule's mock response is a GraphQL answer
+  /// built from [body] (the data), [graphqlErrors] and [graphqlPartial].
+  final DioLensSimulationKind kind;
+
+  /// The errors a GraphQL mock response returns; empty for none.
+  final List<DioLensGraphQLError> graphqlErrors;
+
+  /// Whether a GraphQL mock response with [graphqlErrors] still returns the
+  /// data. Without it the data is null.
+  final bool graphqlPartial;
+
+  /// Whether this is a GraphQL rule.
+  bool get isGraphQL => kind == DioLensSimulationKind.graphql;
+
+  /// Whether the response is a GraphQL answer built by
+  /// [graphqlResponseBody].
+  bool get buildsGraphQLResponse =>
+      isGraphQL && behavior == DioLensSimulationBehavior.mockResponse;
+
+  /// The GraphQL answer of a GraphQL mock response, as JSON text, with the
+  /// endpoint's key names: the data from [body] when there are no errors or
+  /// [graphqlPartial] is on (null otherwise), then the errors.
+  String graphqlResponseBody({
+    String dataKey = 'data',
+    String errorsKey = 'errors',
+    String errorCodeKey = 'code',
+  }) {
+    Object? data;
+    if (graphqlErrors.isEmpty || graphqlPartial) {
+      final text = body.trim();
+      if (text.isNotEmpty) {
+        try {
+          data = jsonDecode(text);
+        } on FormatException {
+          data = text;
+        }
+      }
+    }
+    return const JsonEncoder.withIndent('  ').convert({
+      dataKey: data,
+      if (graphqlErrors.isNotEmpty)
+        errorsKey: [
+          for (final e in graphqlErrors)
+            e.toResponse(errorCodeKey: errorCodeKey),
+        ],
+    });
+  }
 
   /// Whether the server is called for real.
   bool get callsServer =>
@@ -868,6 +1079,9 @@ class DioLensSimulationRule {
     DateTime? lastFiredAt,
     DateTime? createdAt,
     String? sourceRequestId,
+    DioLensSimulationKind? kind,
+    List<DioLensGraphQLError>? graphqlErrors,
+    bool? graphqlPartial,
   }) => DioLensSimulationRule(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -891,6 +1105,9 @@ class DioLensSimulationRule {
     lastFiredAt: lastFiredAt ?? this.lastFiredAt,
     createdAt: createdAt ?? this.createdAt,
     sourceRequestId: sourceRequestId ?? this.sourceRequestId,
+    kind: kind ?? this.kind,
+    graphqlErrors: graphqlErrors ?? this.graphqlErrors,
+    graphqlPartial: graphqlPartial ?? this.graphqlPartial,
   );
 
   /// JSON for storage and export; without [withBytes] file contents are
@@ -923,6 +1140,10 @@ class DioLensSimulationRule {
     if (lastFiredAt != null) 'last_fired_at': lastFiredAt!.toIso8601String(),
     if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
     if (sourceRequestId != null) 'source_request_id': sourceRequestId,
+    if (isGraphQL) 'kind': kind.name,
+    if (graphqlErrors.isNotEmpty)
+      'graphql_errors': [for (final e in graphqlErrors) e.toJson()],
+    if (graphqlPartial) 'graphql_partial': true,
   };
 
   @override
@@ -949,7 +1170,10 @@ class DioLensSimulationRule {
       other.hits == hits &&
       other.lastFiredAt == lastFiredAt &&
       other.createdAt == createdAt &&
-      other.sourceRequestId == sourceRequestId;
+      other.sourceRequestId == sourceRequestId &&
+      other.kind == kind &&
+      listEquals(other.graphqlErrors, graphqlErrors) &&
+      other.graphqlPartial == graphqlPartial;
 
   @override
   int get hashCode => Object.hashAll([
@@ -975,6 +1199,9 @@ class DioLensSimulationRule {
     lastFiredAt,
     createdAt,
     sourceRequestId,
+    kind,
+    Object.hashAll(graphqlErrors),
+    graphqlPartial,
   ]);
 }
 

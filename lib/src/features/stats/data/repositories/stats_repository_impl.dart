@@ -11,6 +11,10 @@ class StatsRepositoryImpl implements StatsRepository {
   final StatsDataSource _dataSource;
 
   @override
-  Stream<RequestStatsEntity> watchStats() =>
-      _dataSource.watchRequests().map(RequestStatsCalculator.calculate);
+  Stream<RequestStatsEntity> watchStats() => _dataSource.watchRequests().map(
+    (requests) => RequestStatsCalculator.calculate(
+      requests,
+      graphqlErrorsAreFailures: _dataSource.graphqlErrorsAreFailures,
+    ),
+  );
 }

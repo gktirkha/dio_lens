@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/utils/format_utils.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/enums/dio_lens_redaction_target.dart';
+import '../../../settings/domain/utils/request_redactor.dart';
 import '../../domain/entities/request_detail_entity.dart';
+import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 import 'body_view.dart';
+import 'collapsible_section.dart';
 import 'key_value_box.dart';
 import 'overview_widgets.dart';
 
@@ -27,7 +31,7 @@ class RequestTab extends StatelessWidget {
   /// The request shown.
   final RequestDetailEntity request;
 
-  /// Decides which headers and query params are masked.
+  /// Decides which headers, query params and GraphQL variables are masked.
   final DioLensSettings settings;
 
   @override
@@ -69,7 +73,22 @@ class RequestTab extends StatelessWidget {
     RequestDetailEntity request,
     Widget? leading,
   ) {
+    // GraphQL variables masked on screen and, separately, for copies.
+    final copied = RequestRedactor.redactVariables(
+      request,
+      settings,
+      target: DioLensRedactionTarget.clipboard,
+    );
+    request = RequestRedactor.redactVariables(request, settings);
     final params = request.queryParameters;
+    final copiedParams = copied.queryParameters;
+    final graphql = graphqlRequestSections(request, copy: copied);
+    final body = BodyView(
+      body: request.requestBody,
+      copyBody: copied.requestBody,
+      contentType: request.requestContentType,
+      emptyLabel: 'No request body.',
+    );
     final sections = <Widget>[
       ?leading,
       if (request.requestHeaders.isEmpty)
@@ -90,14 +109,18 @@ class RequestTab extends StatelessWidget {
               ),
           ],
         ),
+      ...?graphql,
       if (params.isNotEmpty)
         KeyValueBox(
           title: 'Query params',
           entries: [
-            for (final p in params)
+            for (final (i, p) in params.indexed)
               KeyValueEntry(
                 p.key,
                 p.value,
+                copyText: i < copiedParams.length
+                    ? copiedParams[i].value
+                    : null,
                 redacted: settings.isQueryParamRedacted(p.key),
                 copyRedacted: settings.isQueryParamRedacted(
                   p.key,
@@ -106,18 +129,26 @@ class RequestTab extends StatelessWidget {
               ),
           ],
         ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const OverviewLabel('Body'),
-          const SizedBox(height: 6),
-          BodyView(
-            body: request.requestBody,
-            contentType: request.requestContentType,
-            emptyLabel: 'No request body.',
-          ),
-        ],
-      ),
+      if (graphql != null)
+        // The GraphQL sections above show what the body says; the body as
+        // sent follows, open, and can be folded away.
+        CollapsibleSection(
+          title: 'Raw body',
+          initiallyExpanded: true,
+          trailingLabel: request.requestBody == null
+              ? 'none'
+              : FormatUtils.shortContentType(request.requestContentType),
+          child: body,
+        )
+      else
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const OverviewLabel('Body'),
+            const SizedBox(height: 6),
+            body,
+          ],
+        ),
     ];
 
     return ListView.separated(

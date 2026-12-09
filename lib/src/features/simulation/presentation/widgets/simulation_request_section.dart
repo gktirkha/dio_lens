@@ -8,6 +8,7 @@ import '../../domain/utils/simulation_labels.dart';
 import 'simulation_body_editor.dart';
 import 'simulation_editor_fields.dart';
 import 'simulation_widgets.dart';
+import '../../../../core/utils/http_methods.dart';
 
 /// "Change the request": redirect, path, query, request headers, body and
 /// method, with a before and after of the URL.
@@ -90,7 +91,7 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
     text: widget.rewrite.path.to,
   );
 
-  static const _methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'QUERY'];
+  static const _methods = httpMethods;
 
   @override
   void initState() {
@@ -344,6 +345,9 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
                 children: [
                   const SimulationFieldLabel('Host'),
                   TextField(
+                    autocorrect: false,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    smartDashesType: SmartDashesType.disabled,
                     controller: _host,
                     keyboardType: TextInputType.url,
                     textDirection: TextDirection.ltr,
@@ -365,6 +369,9 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
                 children: [
                   const SimulationFieldLabel('Port'),
                   TextField(
+                    autocorrect: false,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    smartDashesType: SmartDashesType.disabled,
                     controller: _port,
                     keyboardType: TextInputType.number,
                     style: mono,
@@ -458,6 +465,9 @@ class _SimulationRequestSectionState extends State<SimulationRequestSection> {
       children: [
         SimulationFieldLabel(label),
         TextField(
+          autocorrect: false,
+          smartQuotesType: SmartQuotesType.disabled,
+          smartDashesType: SmartDashesType.disabled,
           controller: c,
           keyboardType: TextInputType.url,
           textDirection: TextDirection.ltr,

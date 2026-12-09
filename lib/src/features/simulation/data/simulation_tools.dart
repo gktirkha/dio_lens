@@ -20,6 +20,7 @@ class SimulationTools {
     this.onShare,
     this.redactHeader,
     this.redactQuery,
+    this.redactVariable,
     this.settings,
   });
 
@@ -49,12 +50,16 @@ class SimulationTools {
   /// Whether exports mask a query parameter's values.
   final bool Function(String param)? redactQuery;
 
+  /// Whether exports mask a GraphQL variable's values.
+  final bool Function(String variable)? redactVariable;
+
   /// How many values exporting [rules] would mask.
   int redactedCount(List<DioLensSimulationRule> rules) =>
       SimulationTransfer.redactedCount(
         rules,
         redactHeader: redactHeader ?? (_) => false,
         redactQuery: redactQuery ?? (_) => false,
+        redactVariable: redactVariable,
       );
 
   /// [rules] as an export file.
@@ -70,6 +75,7 @@ class SimulationTools {
       includeFiles: includeFiles,
       redactHeader: redactHeader,
       redactQuery: redactQuery,
+      redactVariable: redactVariable,
       dioLensVersion: dioLensVersion,
     );
     return DioLensExportFile(

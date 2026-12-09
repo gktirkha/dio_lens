@@ -6,6 +6,7 @@ import '../enums/dio_lens_bubble_position.dart';
 import '../enums/dio_lens_delete_confirmation.dart';
 import '../enums/dio_lens_notification_position.dart';
 import '../enums/dio_lens_redaction_target.dart';
+import '../enums/dio_lens_request_kind.dart';
 import '../enums/dio_lens_retention.dart';
 
 part 'dio_lens_settings.freezed.dart';
@@ -95,8 +96,8 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensBubblePosition.bottomEnd)
     DioLensBubblePosition bubblePosition,
 
-    /// Code only: the build modes in which [redactionTargets], [redactedHeaders]
-    /// and [redactedQueryParams] stay as given to `DioLens.init`; stored
+    /// Code only: the build modes in which [redactionTargets], [redactedHeaders],
+    /// [redactedQueryParams] and [redactedVariables] stay as given to `DioLens.init`; stored
     /// settings, the settings sheet and `DioLens.updateSettings` can't change
     /// them there. Never locked by default. Never stored.
     @JsonKey(includeFromJson: false, includeToJson: false)
@@ -121,14 +122,25 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensMode.debug)
     DioLensMode allowSimulation,
 
+    /// Code only: the tabs of the request list's All / HTTP / GQL switch, in
+    /// the order given. The first is picked when the inspector opens. With a
+    /// single kind the switch is hidden and the list always shows that kind:
+    /// `{DioLensRequestKind.graphql}` lists only GraphQL requests. An empty
+    /// set counts as `{DioLensRequestKind.all}`. Never
+    /// stored, and stored settings, the settings sheet and
+    /// `DioLens.updateSettings` can't change it.
+    @JsonKey(includeFromJson: false, includeToJson: false)
+    @Default(DioLensSettings.defaultRequestKinds)
+    Set<DioLensRequestKind> requestKinds,
+
     /// The kinds of delete that ask first: deleting one request, clearing
     /// all of them, both or neither. Clearing all asks by default.
     @JsonKey(name: 'delete_confirmation')
     @Default(DioLensSettings.defaultDeleteConfirmation)
     Set<DioLensDeleteConfirmation> deleteConfirmation,
 
-    /// Where the values of [redactedHeaders] and [redactedQueryParams] are
-    /// masked: any of the UI, the clipboard, console logs and external
+    /// Where the values of [redactedHeaders], [redactedQueryParams] and
+    /// [redactedVariables] are masked: any of the UI, the clipboard, console logs and external
     /// (exports and shared reports). Empty turns redaction off.
     @JsonKey(name: 'redaction_targets', readValue: _readRedactionTargets)
     @Default(DioLensSettings.allRedactionTargets)
@@ -146,6 +158,12 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensSettings.defaultRedactedQueryParams)
     List<String> redactedQueryParams,
 
+    /// GraphQL variable names masked for [redactionTargets], at any depth of
+    /// the variables (`input.password` too); matched case-insensitively.
+    @JsonKey(name: 'redacted_variables')
+    @Default(DioLensSettings.defaultRedactedVariables)
+    List<String> redactedVariables,
+
     /// Response header names suggested in the simulation editor, after those
     /// tied to the rule's status.
     @JsonKey(name: 'suggested_response_headers')
@@ -158,13 +176,27 @@ abstract class DioLensSettings with _$DioLensSettings {
     @Default(DioLensSettings.defaultSuggestedRequestHeaders)
     List<String> suggestedRequestHeaders,
 
-    /// Theme of the Dio Lens UI: light, dark or system.
-    @JsonKey(name: 'theme_mode') @Default(ThemeMode.dark) ThemeMode themeMode,
+    /// Theme of the Dio Lens UI: light, dark or system (follows the device).
+    @JsonKey(name: 'theme_mode') @Default(ThemeMode.system) ThemeMode themeMode,
+
+    /// Whether a GraphQL answer with errors (partial data, or errors and no
+    /// data) counts as a failed request in badges, filters and stats, even
+    /// with a 2xx status. A body that is not GraphQL always counts as failed.
+    @JsonKey(name: 'graphql_errors_are_failures')
+    @Default(true)
+    bool graphqlErrorsAreFailures,
   }) = _DioLensSettings;
 
   /// Reads settings stored by `toJson`.
   factory DioLensSettings.fromJson(Map<String, dynamic> json) =>
       _$DioLensSettingsFromJson(json);
+
+  /// Every request list tab, All first; the default of [requestKinds].
+  static const Set<DioLensRequestKind> defaultRequestKinds = {
+    DioLensRequestKind.all,
+    DioLensRequestKind.http,
+    DioLensRequestKind.graphql,
+  };
 
   /// Every redaction target; the default.
   static const Set<DioLensRedactionTarget> allRedactionTargets = {
@@ -208,6 +240,20 @@ abstract class DioLensSettings with _$DioLensSettings {
     'apikey',
     'password',
   ];
+
+  /// GraphQL variable names masked by default.
+  static const List<String> defaultRedactedVariables = [
+    'password',
+    'token',
+    'secret',
+  ];
+
+  /// Whether the GraphQL variable [name] is masked for [target] (the UI by
+  /// default). Case-insensitive.
+  bool isVariableRedacted(
+    String name, {
+    DioLensRedactionTarget target = DioLensRedactionTarget.ui,
+  }) => redactionTargets.contains(target) && _matches(redactedVariables, name);
 
   /// Whether the header [name] is masked for [target] (the UI by default).
   /// Case-insensitive.

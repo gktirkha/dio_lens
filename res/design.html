@@ -408,6 +408,10 @@
     }
     .host-sim-btn:hover { background:#141a2c; border-color:#4d5c8c; }
     .host-sim-btn:active { transform: scale(.98); }
+    .host-sim-btn + .host-sim-btn { margin-top:10px; }
+    .host-sim-btn.gql { color:#a9afff; border-color:#40417a; }
+    .host-sim-btn.gql:hover { background:#16172e; border-color:#5a5ca0; }
+    .host-sim-btn .gql-mark { font: 700 10.5px/1 var(--dl-font-mono); letter-spacing:.04em; padding:4px 6px; border-radius:6px; background:rgba(139,147,255,.15); }
 
     #dl-bubble-root { position: absolute; inset: 0; pointer-events: none; }
     .dl-bubble-wrap { position: absolute; z-index: 40; pointer-events: auto; }
@@ -460,6 +464,10 @@
 
     /* segmented filters */
     .dl-segmented { display:flex; gap:6px; padding: 10px 16px 12px; overflow-x:auto; scrollbar-width:none; }
+    .dl-kindbar { display:flex; gap:3px; margin: 10px 16px 0; padding:3px; height:34px; box-sizing:border-box; background: var(--dl-surface-2); border:1px solid var(--dl-border); border-radius:10px; }
+    .dl-kind-btn { flex:1; border:0; border-radius:7px; background:transparent; color: var(--dl-text-muted); font: 700 12.5px/1 inherit; font-family:inherit; cursor:pointer; }
+    .dl-kind-btn[aria-selected="true"] { background: var(--dl-surface-3); color: var(--dl-text); }
+    .dl-kind-btn.is-gql[aria-selected="true"] { color: var(--dl-gql); }
     .dl-segmented::-webkit-scrollbar { display:none; }
     .dl-seg-btn {
       flex:none; height:30px; padding:0 13px; border-radius:999px; border:1px solid var(--dl-border);
@@ -533,11 +541,97 @@
     .dl-badge.cpending { background: var(--dl-pending-bg); color: var(--dl-pending); }
     .dl-badge.cerror { background: var(--dl-danger-bg); color: var(--dl-danger); }
     .dl-badge .dl-icon { --od-icon-size:12px; }
+
+    /* ===================================================================
+       GraphQL
+       Detected from RequestOptions.extra (dio_graphql: gql.operationType,
+       gql.operationName, gql.keyNames, gql.hasUploads, gql.retries) or from
+       the request shape (query body, operations+map multipart, ?query=).
+       New token --dl-gql / --dl-gql-bg marks GraphQL-only UI (the GQL tag,
+       operation-type labels). GraphQL status reuses the semantic colors:
+       errors = danger, partial (data + errors) = warn.
+       New classes (all dl-gql-*):
+         list    dl-gql-tag, dl-gql-op, dl-gql-type, dl-gql-name, dl-gql-meta
+         detail  dl-gql-doc (+ .kw .nm .vr .pu .st .cm), dl-gql-errs, dl-gql-err,
+                 dl-gql-code, dl-gql-path, dl-gql-status, dl-gql-upl
+         stats   dl-gql-ops, dl-gql-oprow */
+    :root { --dl-gql: #8b93ff; --dl-gql-bg: rgba(139,147,255,.15); }
+    :root[data-theme="light"] { --dl-gql: #4338ca; --dl-gql-bg: rgba(67,56,202,.09); }
+    .dl-gql-tag {
+      flex:none; height:21px; padding:0 7px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;
+      font: 700 10.5px/1 var(--dl-font-mono); letter-spacing:.04em; color: var(--dl-gql); background: var(--dl-gql-bg);
+      border:1px solid color-mix(in srgb, var(--dl-gql) 30%, transparent);
+    }
+    .dl-gql-tag.is-err { color: var(--dl-danger); background: var(--dl-danger-bg); border-color: color-mix(in srgb, var(--dl-danger) 35%, transparent); }
+    .dl-gql-tag.is-partial { color: var(--dl-warn); background: var(--dl-warn-bg); border-color: color-mix(in srgb, var(--dl-warn) 35%, transparent); }
+    .dl-gql-tag .dl-icon { --od-icon-size:11px; }
+    .dl-gql-op { display:flex; align-items:baseline; gap:7px; min-width:0; font-family: var(--dl-font-mono); }
+    .dl-gql-type { flex:none; font-size:11px; font-weight:700; letter-spacing:.04em; color: var(--dl-gql); }
+    .dl-gql-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:650; color: var(--dl-text); }
+    .dl-gql-name.is-anon { color: var(--dl-text-muted); font-style:italic; font-weight:500; }
+    .dl-gql-meta { color: var(--dl-gql); font-weight:600; }
+    .dl-gql-meta.is-retry { color: var(--dl-warn); }
+    .dl-dh-path .dl-gql-name { font-size:inherit; }
+    .dl-gql-doc { margin:0; font: 12px/1.65 var(--dl-font-mono); white-space:pre; overflow-x:auto; color: var(--dl-text); padding:12px;
+      background: color-mix(in srgb, var(--dl-surface-2) 40%, transparent); border:1px solid var(--dl-border); border-radius:10px; tab-size:2; }
+    .dl-gql-doc .kw { color: var(--dl-gql); font-weight:600; }
+    .dl-gql-doc .nm { color: var(--dl-text); font-weight:650; }
+    .dl-gql-doc .vr { color: var(--m-put); }
+    .dl-gql-doc .ty { color: var(--m-query); }
+    .dl-gql-doc .st { color: var(--m-post); }
+    .dl-gql-doc .pu { color: var(--dl-text-faint); }
+    .dl-gql-doc .fd { color: var(--dl-jt-key); }
+    .dl-gql-errs { display:flex; flex-direction:column; }
+    .dl-gql-err { display:grid; gap:6px; padding:10px 12px; border-top:1px solid var(--dl-border); }
+    .dl-gql-err:first-child { border-top:none; }
+    .dl-gql-err-top { display:flex; align-items:flex-start; gap:8px; }
+    .dl-gql-err-msg { flex:1; min-width:0; font-size:12.5px; line-height:1.5; color: var(--dl-text); }
+    .dl-gql-code { flex:none; height:19px; padding:0 6px; border-radius:5px; display:inline-flex; align-items:center;
+      font: 700 10.5px/1 var(--dl-font-mono); color: var(--dl-danger); background: var(--dl-danger-bg); }
+    .dl-gql-path { font: 11.5px/1.5 var(--dl-font-mono); color: var(--dl-text-muted); overflow-wrap:anywhere; }
+    .dl-gql-path b { color: var(--dl-text-faint); font-weight:500; font-family: var(--dl-font-sans); text-transform:uppercase; letter-spacing:.1em; font-size:10px; margin-inline-end:6px; }
+    .dl-gql-status { display:flex; align-items:center; gap:10px; padding:10px 12px; font-size:12.5px; color: var(--dl-text-muted); }
+    .dl-gql-status .dl-gql-tag { height:22px; }
+    .dl-gql-upl { display:flex; align-items:center; gap:10px; padding:10px 12px; border-top:1px solid var(--dl-border); }
+    .dl-gql-upl:first-child { border-top:none; }
+    .dl-gql-upl .part { flex:none; min-width:22px; height:22px; padding:0 6px; border-radius:6px; display:grid; place-items:center; font: 700 11px/1 var(--dl-font-mono); color: var(--dl-gql); background: var(--dl-gql-bg); }
+    .dl-gql-upl .od-field { gap:2px; }
+    .dl-gql-upl .fn { font: 600 12.5px/1.4 var(--dl-font-mono); color: var(--dl-text); }
+    .dl-gql-upl .vp { font: 11.5px/1.4 var(--dl-font-mono); color: var(--dl-text-muted); }
+    .dl-gql-upl .sz { flex:none; font-size:11.5px; color: var(--dl-text-faint); font-variant-numeric: tabular-nums; }
+    .dl-gql-ops { display:grid; gap:10px; }
+    .dl-gql-oprow { display:grid; gap:4px; }
+    .dl-gql-oprow .top { display:flex; align-items:baseline; gap:8px; font-size:12.5px; min-width:0; }
+    .dl-gql-oprow .top .dl-gql-op { flex:1; }
+    .dl-gql-oprow .top .dl-gql-name { font-size:12.5px; font-weight:600; }
+    .dl-gql-oprow .nums { display:flex; gap:12px; font-size:11.5px; color: var(--dl-text-faint); font-variant-numeric: tabular-nums; }
+    .dl-gql-oprow .nums .bad { color: var(--dl-danger); font-weight:600; }
+    .dl-seg-btn.dl-gql-seg-btn[aria-selected="true"] { color: var(--dl-gql); }
+    /* Simulation · GraphQL rule type */
+    .dl-gql-erows { display:grid; gap:8px; }
+    .dl-gql-erow { display:grid; gap:8px; padding:10px; border-radius:12px; border:1px solid var(--dl-border); background: color-mix(in srgb, var(--dl-surface-2) 45%, transparent); }
+    .dl-gql-erow.is-off { opacity:.55; }
+    .dl-gql-erow-head { display:flex; align-items:center; gap:8px; }
+    .dl-gql-erow-head .t { flex:1; font-size:11px; text-transform:uppercase; letter-spacing:.12em; color: var(--dl-text-faint); }
+    .dl-gql-codes { display:flex; flex-wrap:wrap; gap:6px; }
+    .dl-gql-codes .dl-preset-chip { height:26px; padding:0 8px; font: 600 10.5px/1 var(--dl-font-mono); }
+    .dl-gql-addbtn { justify-self:start; display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:9px; border:1px dashed var(--dl-border-strong);
+      background:transparent; color: var(--dl-text-muted); font: 600 12.5px var(--dl-font-sans); cursor:pointer; }
+    .dl-gql-addbtn:hover { color: var(--dl-text); background: var(--dl-surface-2); }
+    .dl-gql-addbtn .dl-icon { --od-icon-size:14px; }
+    .dl-gql-ops-sugg { display:flex; flex-wrap:wrap; gap:6px; }
+    .dl-gql-ops-sugg .dl-preset-chip { height:28px; font: 600 11.5px/1 var(--dl-font-mono); }
+    .dl-gql-ops-sugg .dl-preset-chip .k { color: var(--dl-gql); margin-inline-end:5px; font-weight:700; }
+    .dl-gql-preview { margin:0; max-height:220px; overflow:auto; white-space:pre; overflow-wrap:normal; }
     /* time handled in .dl-row-quick context */
     .dl-row-path { font-size: 14px; font-weight: 650; font-family: var(--dl-font-mono); }
     .dl-row-host { font-size: 12px; color: var(--dl-text-muted); margin-top: 2px; font-family: var(--dl-font-mono); }
     .dl-row-meta { margin-top:6px; display:flex; align-items:center; gap:10px; font-size:11.5px; color: var(--dl-text-faint); font-variant-numeric: tabular-nums; }
     .dl-row-meta .dl-icon { --od-icon-size:12px; margin-right:2px; }
+    .dl-row-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .dl-row-stats { display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; row-gap:2px; }
+    .dl-row-stats > span { white-space:nowrap; }
+    .dl-row-info .dl-sim-meta { display:block; }
     .dl-row-meta .dl-err-text { color: var(--dl-danger); font-weight:600; }
 
     .dl-empty { display:grid; justify-items:center; gap:10px; padding: 70px 36px 40px; text-align:center; }
@@ -749,6 +843,9 @@
     .dl-sheet-head h2 { font-size:15px; font-weight:750; }
     .dl-sheet-body { overflow-y:auto; padding: 14px 16px 24px; }
     .dl-set-section { margin-bottom: 18px; }
+    .dl-set-field-hint { font-size:11.5px; color: var(--dl-text-faint); margin-top:5px; }
+    .dl-set-note { display:flex; gap:8px; align-items:flex-start; font-size:12px; line-height:1.45; color: var(--dl-text-faint); padding:8px 2px 2px; }
+    .dl-set-note .dl-icon { flex:none; width:15px; height:15px; margin-top:1px; }
     .dl-set-section h3 { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color: var(--dl-text-faint); margin-bottom:8px; }
     .dl-set-row { display:flex; align-items:center; gap:10px; padding: 10px 0; border-bottom: 1px solid var(--dl-border); }
     .dl-set-row:last-child { border-bottom:none; }
@@ -1130,7 +1227,7 @@
       border:1px solid var(--dl-border); background: var(--dl-surface-2); color: var(--dl-text); font-size:13px; font-weight:650; line-height:1.25;
     }
     .dl-sim-beh .dl-icon { color: var(--dl-text-muted); }
-    .dl-sim-beh:last-child { grid-column: 1 / -1; }
+    .dl-sim-beh:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .dl-sim-beh[aria-checked="true"] { border-color: var(--dl-accent); background: color-mix(in srgb, var(--dl-accent) 12%, var(--dl-surface-2)); color: var(--dl-accent); }
     .dl-sim-beh[aria-checked="true"] .dl-icon { color: var(--dl-accent); }
 
@@ -1607,6 +1704,118 @@
         resBody:{ data:[ { id:5031, status:'shipped', total:212.4, items:2 }, { id:5030, status:'processing', total:76.0, items:1 } ], meta:{ matched:2, limit:20 } },
         timing:{ dns:3, connect:12, tls:14, send:2, wait:95, receive:8 } },
 
+      /* ---- GraphQL. `gql` is what capture stores: read from RequestOptions.extra
+         when dio_graphql sent it (source 'dio_graphql'), else derived from the
+         request shape (source 'shape'). Document, variables and errors are
+         always read from the captured bodies, using gql.keys (keyNames). */
+      { id:'g1', method:'POST', host:'api.example.com', path:'/graphql', query:null, status:200, statusClass:'2xx',
+        duration:118, reqSize:212, resSize:356, group:'now', timeLabel:'Just now', protocol:'HTTP/2', startTime:'14:32:22.410',
+        reqContentType:'application/json', resContentType:'application/graphql-response+json',
+        reqHeaders:{ 'Content-Type':'application/json', 'Accept':'application/graphql-response+json, application/json', 'Authorization':'Bearer eyJhbGciOiJIUzI1NiJ9.REDACTED.sig' },
+        resHeaders:{ 'Content-Type':'application/graphql-response+json; charset=utf-8', 'X-Request-Id':'req_gq01' },
+        reqQuery:{},
+        reqBody:{ query:'query GetUser($id: ID!) {\n  user(id: $id) {\n    id\n    name\n    email\n    avatar\n    orders(last: 2) { id total }\n  }\n}', operationName:'GetUser', variables:{ id:'42' } },
+        resBody:{ data:{ user:{ id:'42', name:'Ava Thompson', email:'ava.thompson@example.com', avatar:'https://cdn.example.com/avatars/ava-thompson.jpg', orders:[ { id:'5031', total:212.4 }, { id:'5030', total:76 } ] } } },
+        gql:{ source:'dio_graphql', type:'query', name:'GetUser', retries:0 },
+        timing:{ dns:2, connect:9, tls:11, send:2, wait:86, receive:8 } },
+
+      { id:'g8', method:'POST', host:'api.example.com', path:'/graphql', query:null, status:200, statusClass:'2xx',
+        duration:41, reqSize:164, resSize:1180, group:'now', timeLabel:'Just now', protocol:'HTTP/1.1', startTime:'14:32:18.904',
+        reqContentType:'application/json', resContentType:'text/html',
+        reqHeaders:{ 'Content-Type':'application/json', 'Accept':'application/graphql-response+json, application/json', 'Authorization':'Bearer eyJhbGciOiJIUzI1NiJ9.REDACTED.sig' },
+        resHeaders:{ 'Content-Type':'text/html; charset=utf-8', 'Server':'captive-portal', 'Cache-Control':'no-store' },
+        reqQuery:{},
+        reqBody:{ query:'query GetCart {\n  cart {\n    id\n    items { sku quantity }\n    total\n  }\n}', operationName:'GetCart', variables:{} },
+        resBody:'<!doctype html>\n<html><head><title>Sign in to Wi-Fi</title></head>\n<body><h1>Welcome to Airport Free Wi-Fi</h1>\n<p>Accept the terms to continue.</p></body></html>',
+        gql:{ source:'dio_graphql', type:'query', name:'GetCart', retries:0 },
+        timing:{ dns:1, connect:4, tls:0, send:1, wait:31, receive:4 } },
+
+      { id:'g2', method:'POST', host:'api.example.com', path:'/graphql', query:null, status:200, statusClass:'2xx',
+        duration:164, reqSize:248, resSize:302, group:'now', timeLabel:'Just now', protocol:'HTTP/2', startTime:'14:32:14.072',
+        reqContentType:'application/json', resContentType:'application/json',
+        reqHeaders:{ 'Content-Type':'application/json', 'Authorization':'Bearer eyJhbGciOiJIUzI1NiJ9.REDACTED.sig' },
+        resHeaders:{ 'Content-Type':'application/json; charset=utf-8', 'X-Request-Id':'req_gq02' },
+        reqQuery:{},
+        reqBody:{ query:'mutation AddTags($orderId: ID!, $tags: [String!]!) {\n  addTags(orderId: $orderId, tags: $tags) {\n    id\n    tags\n  }\n  touchOrder(id: $orderId) { updatedAt }\n}', operationName:'AddTags', variables:{ orderId:'5031', tags:[ 'gift', 'urgent' ] } },
+        resBody:{ data:{ addTags:null, touchOrder:{ updatedAt:'2026-12-08T14:32:14Z' } },
+          errors:[ { message:'Tag "urgent" already exists on order 5031.', locations:[ { line:2, column:3 } ], path:[ 'addTags' ], extensions:{ code:'BAD_USER_INPUT', field:'tags' } } ] },
+        gql:{ source:'dio_graphql', type:'mutation', name:'AddTags', retries:0 },
+        timing:{ dns:2, connect:9, tls:11, send:2, wait:130, receive:10 } },
+
+      { id:'g6', method:'POST', host:'legacy.example.com', path:'/api/graphql', query:null, status:200, statusClass:'2xx',
+        duration:72, reqSize:41, resSize:188, group:'now', timeLabel:'Just now', protocol:'HTTP/1.1', startTime:'14:32:09.515',
+        reqContentType:'text/plain', resContentType:'application/json',
+        reqHeaders:{ 'Content-Type':'text/plain' },
+        resHeaders:{ 'Content-Type':'application/json; charset=utf-8' },
+        reqQuery:{},
+        /* text/plain: the payload is a JSON-encoded string */
+        reqBody:'{"query":"{ viewer { id login plan } }"}',
+        resBody:{ data:null, errors:[ { message:'Not authorised to read field "plan".', locations:[ { line:1, column:23 } ], path:[ 'viewer', 'plan' ], extensions:{ code:'FORBIDDEN' } } ] },
+        gql:{ source:'shape', type:'query', name:null, retries:0 },
+        timing:{ dns:4, connect:14, tls:0, send:1, wait:48, receive:5 } },
+
+      { id:'g3', method:'GET', host:'api.example.com', path:'/graphql',
+        query:'query=query%20GetFeed(%24first%3A%20Int)%20%7B%20feed(first%3A%20%24first)%20%7B%20id%20title%20%7D%20%7D&operationName=GetFeed&variables=%7B%22first%22%3A3%7D',
+        status:200, statusClass:'2xx',
+        duration:61, reqSize:0, resSize:214, group:'earlier', timeLabel:'12 min ago', protocol:'HTTP/2', startTime:'14:20:41.006',
+        reqContentType:null, resContentType:'application/json',
+        reqHeaders:{ 'Accept':'application/graphql-response+json, application/json', 'Apollo-Require-Preflight':'true' },
+        resHeaders:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, max-age=60', 'Age':'14' },
+        reqQuery:{ query:'query GetFeed($first: Int) { feed(first: $first) { id title } }', operationName:'GetFeed', variables:'{"first":3}' },
+        reqBody:null,
+        resBody:{ data:{ feed:[ { id:'p1', title:'Winter drop is live' }, { id:'p2', title:'Free returns, always' }, { id:'p3', title:'Meet the Trail Runner 2' } ] } },
+        gql:{ source:'dio_graphql', type:'query', name:'GetFeed', retries:0 },
+        timing:{ dns:1, connect:6, tls:8, send:1, wait:40, receive:5 } },
+
+      { id:'g4', method:'POST', host:'api.example.com', path:'/graphql', query:null, status:200, statusClass:'2xx',
+        duration:932, reqSize:186912, resSize:121, group:'earlier', timeLabel:'15 min ago', protocol:'HTTP/2', startTime:'14:17:03.880',
+        reqContentType:'multipart/form-data; boundary=--dio-boundary-3172', resContentType:'application/json',
+        reqHeaders:{ 'Content-Type':'multipart/form-data; boundary=--dio-boundary-3172', 'Apollo-Require-Preflight':'true', 'Authorization':'Bearer eyJhbGciOiJIUzI1NiJ9.REDACTED.sig' },
+        resHeaders:{ 'Content-Type':'application/json; charset=utf-8' },
+        reqQuery:{},
+        /* Multipart: captured as fields + file summaries, per the GraphQL multipart request spec */
+        reqBody:{ operations:'{"query":"mutation UploadAvatar($file: Upload!, $crop: Crop) { uploadAvatar(file: $file, crop: $crop) { url } }","operationName":"UploadAvatar","variables":{"file":null,"crop":{"x":0,"y":0,"size":256}}}',
+          map:'{"0":["variables.file"]}', '0':'avatar.png (186368 bytes)' },
+        resBody:{ data:{ uploadAvatar:{ url:'https://cdn.example.com/avatars/42.png' } } },
+        gql:{ source:'dio_graphql', type:'mutation', name:'UploadAvatar', hasUploads:true, retries:0 },
+        timing:{ dns:2, connect:9, tls:11, send:640, wait:250, receive:20 } },
+
+      { id:'g5', method:'POST', host:'api.example.com', path:'/graphql', query:null, status:401, statusClass:'4xx',
+        duration:54, reqSize:132, resSize:140, group:'earlier', timeLabel:'31 min ago', protocol:'HTTP/2', startTime:'14:01:12.774',
+        reqContentType:'application/json', resContentType:'application/json',
+        reqHeaders:{ 'Content-Type':'application/json', 'Authorization':'Bearer eyJhbGciOiJIUzI1NiJ9.REFRESHED.sig' },
+        resHeaders:{ 'Content-Type':'application/json; charset=utf-8', 'WWW-Authenticate':'Bearer error="invalid_token"' },
+        reqQuery:{},
+        reqBody:{ query:'query GetOrders($status: OrderStatus) {\n  orders(status: $status) { id status total }\n}', operationName:'GetOrders', variables:{ status:'SHIPPED' } },
+        /* Apollo-style: a 4xx answer whose body is a GraphQL error, not a transport error */
+        resBody:{ errors:[ { message:'Token expired.', extensions:{ code:'UNAUTHENTICATED', http:{ status:401 } } } ] },
+        gql:{ source:'dio_graphql', type:'query', name:'GetOrders', retries:1 },
+        timing:{ dns:1, connect:6, tls:8, send:1, wait:34, receive:4 } },
+
+      { id:'g5a', method:'POST', host:'api.example.com', path:'/graphql', query:null, status:401, statusClass:'4xx',
+        duration:49, reqSize:132, resSize:140, group:'earlier', timeLabel:'31 min ago', protocol:'HTTP/2', startTime:'14:01:12.611',
+        reqContentType:'application/json', resContentType:'application/json',
+        reqHeaders:{ 'Content-Type':'application/json', 'Authorization':'Bearer eyJhbGciOiJIUzI1NiJ9.REDACTED.sig' },
+        resHeaders:{ 'Content-Type':'application/json; charset=utf-8', 'WWW-Authenticate':'Bearer error="invalid_token"' },
+        reqQuery:{},
+        reqBody:{ query:'query GetOrders($status: OrderStatus) {\n  orders(status: $status) { id status total }\n}', operationName:'GetOrders', variables:{ status:'SHIPPED' } },
+        resBody:{ errors:[ { message:'Token expired.', extensions:{ code:'UNAUTHENTICATED', http:{ status:401 } } } ] },
+        gql:{ source:'dio_graphql', type:'query', name:'GetOrders', retries:0 },
+        timing:{ dns:1, connect:6, tls:8, send:1, wait:30, receive:4 } },
+
+      { id:'g7', method:'QUERY', host:'search.example.com', path:'/alt', query:null, status:200, statusClass:'2xx',
+        duration:88, reqSize:164, resSize:176, group:'earlier', timeLabel:'48 min ago', protocol:'HTTP/2', startTime:'13:44:20.300',
+        reqContentType:'application/json', resContentType:'application/json',
+        reqHeaders:{ 'Content-Type':'application/json' },
+        resHeaders:{ 'Content-Type':'application/json; charset=utf-8' },
+        reqQuery:{},
+        /* Custom key names from gql.keyNames: q / op / vars, answer in result / problems */
+        reqBody:{ q:'query SearchProducts($term: String!) {\n  search(term: $term, first: 2) { id name price }\n}', op:'SearchProducts', vars:{ term:'runner' } },
+        resBody:{ result:{ search:[ { id:'301', name:'Trail Runner 2', price:128 }, { id:'309', name:'Road Runner', price:96 } ] }, meta:{ tookMs:9 } },
+        gql:{ source:'dio_graphql', type:'query', name:'SearchProducts', retries:0,
+          keys:{ query:'q', operationName:'op', variables:'vars', data:'result', errors:'problems', extensions:'meta', operations:'operations', map:'map', errorCode:'code', filePrefix:'', fileSuffix:'' } },
+        timing:{ dns:2, connect:8, tls:10, send:1, wait:60, receive:7 } },
+
       { id:'r1', method:'GET', host:'api.example.com', path:'/v1/users', query:null, status:200, statusClass:'2xx',
         duration:182, reqSize:0, resSize:2140, group:'now', timeLabel:'Just now', protocol:'HTTP/2', startTime:'14:32:07.182',
         reqContentType:null, resContentType:'application/json',
@@ -1761,6 +1970,8 @@
       rankKind: null,              // 'slowest' | 'mostCalled' | 'topHosts' (for rank-detail view)
       filter: 'all',              // all | 2xx | 3xx | 4xx | 5xx | errors
       methodFilter: new Set(),    // empty = all methods
+      kindFilter: 'all',          // all | http | gql: the All / HTTP / GQL switch
+      gqlFilter: new Set(),       // GraphQL operation types to show (query | mutation); empty = everything
       search: '',
       activeId: null,
       tab: 'overview',
@@ -1770,7 +1981,7 @@
       bodyMode: {},                // key -> 'pretty' | 'raw'
       openJsonPaths: {},           // treeKey -> Set of expanded node paths
       settings: {
-        maxStored: 500, retention: '24h', notification: true, notificationPosition: 'top', notificationDuration: 4, bubble: true, bubblePosition: 'br', maxBodySize: 256, maxBodyUnit: 'unlimited', redactionTargets: ['ui', 'clipboard', 'console', 'external'], redactHeadersList: ['authorization', 'cookie', 'x-api-key'], redactQueryList: ['token', 'apikey', 'password'], theme: 'dark'
+        maxStored: 500, retention: '24h', notification: true, notificationPosition: 'top', notificationDuration: 4, bubble: true, bubblePosition: 'br', maxBodySize: 256, maxBodyUnit: 'unlimited', redactionTargets: ['ui', 'clipboard', 'console', 'external'], redactHeadersList: ['authorization', 'cookie', 'x-api-key'], redactQueryList: ['token', 'apikey', 'password'], redactVarsList: ['password', 'token', 'secret', 'cardnumber'], gqlErrorsFail: true, theme: 'dark'
       },
       maxStoredDraft: '500',
       lastListFocusId: null,
@@ -1823,20 +2034,175 @@
       if (req.statusClass === 'error') return 'ERR';
       return String(req.status);
     }
+    /* ---------------------------------------------------------------- GraphQL
+       Mirrors the Dart side: no dependency on dio_graphql. `r.gql` holds what
+       capture stored (type, name, source, retries, custom keys); everything
+       else is read from the captured bodies with those key names. */
+    var GQL_KEYS = { query:'query', operationName:'operationName', variables:'variables', data:'data', errors:'errors', extensions:'extensions',
+      operations:'operations', map:'map', errorCode:'code', filePrefix:'', fileSuffix:'' };
+    function gqlKeys(r) { return Object.assign({}, GQL_KEYS, (r.gql && r.gql.keys) || {}); }
+    function gqlCustomKeys(r) {
+      var k = (r.gql && r.gql.keys) || {};
+      return Object.keys(k).filter(function (n) { return k[n] !== GQL_KEYS[n]; }).map(function (n) { return n + ' → ' + (k[n] === '' ? '""' : k[n]); });
+    }
+    function gqlJson(v) {
+      if (typeof v === 'string') { try { var o = JSON.parse(v); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+      return v && typeof v === 'object' ? v : null;
+    }
+    /* Document, operation name, variables and uploads, from whichever shape was sent */
+    function gqlPayload(r) {
+      if (!r.gql) return null;
+      var k = gqlKeys(r), body = gqlJson(r.reqBody), p = null, uploads = [], via;
+      if (body && body[k.operations] != null && body[k.map] != null) {
+        p = gqlJson(body[k.operations]) || {}; via = 'multipart';
+        var map = gqlJson(body[k.map]) || {};
+        Object.keys(map).forEach(function (part) {
+          var f = String(body[part] || ''), m = /^(.*) \((\d+) bytes\)$/.exec(f); /* map keys already carry filePrefix/fileSuffix */
+          uploads.push({ part: part, paths: map[part], name: m ? m[1] : (f || 'file'), size: m ? +m[2] : null });
+        });
+      } else if (body && body[k.query] != null) {
+        p = body; via = typeof r.reqBody === 'string' ? 'text' : 'json';
+      } else if (r.reqQuery && r.reqQuery[k.query] != null) {
+        p = r.reqQuery; via = 'url';
+      }
+      if (!p) return null;
+      var vars = p[k.variables];
+      if (typeof vars === 'string') vars = gqlJson(vars);
+      return { document: String(p[k.query] || ''), operationName: p[k.operationName] || null, variables: vars || null, uploads: uploads, via: via };
+    }
+    function gqlResult(r) {
+      if (!r.gql || r.statusClass === 'pending' || r.statusClass === 'error') return null;
+      var k = gqlKeys(r), b = gqlJson(r.resBody);
+      /* Not a JSON object (HTML page, empty body): dio_graphql throws "Response is not a GraphQL JSON object" */
+      if (!b || Array.isArray(b)) return { data: null, hasDataKey: false, errors: [], extensions: null, status: 'invalid' };
+      var errs = Array.isArray(b[k.errors]) ? b[k.errors] : [];
+      var hasData = b[k.data] != null;
+      return { data: b[k.data], hasDataKey: k.data in b, errors: errs, extensions: b[k.extensions],
+        status: errs.length ? (hasData ? 'partial' : 'error') : (k.data in b ? 'success' : 'none') };
+    }
+    function gqlErrCode(r, e) {
+      var c = gqlKeys(r).errorCode;
+      /* As dio_graphql's GraphQLError.code: extensions[errorCode], the error's own key, then extensions.code */
+      return (e && e.extensions && e.extensions[c]) || (e && e[c]) || (e && e.extensions && e.extensions.code) || null;
+    }
+    function gqlStatus(r) { var res = gqlResult(r); return res ? res.status : null; }
+    /* Variable redaction: keys in settings.redactVarsList are masked at any depth, in the JSON body,
+       a JSON string body, multipart operations and the GET variables parameter */
+    function gqlRedactVars(v) {
+      var list = state.settings.redactVarsList || [];
+      if (Array.isArray(v)) return v.map(gqlRedactVars);
+      if (!v || typeof v !== 'object') return v;
+      var o = {};
+      Object.keys(v).forEach(function (k) { o[k] = v[k] != null && isRedactedKey(list, k) ? '[REDACTED]' : gqlRedactVars(v[k]); });
+      return o;
+    }
+    function gqlMasked(req, target) {
+      if (!req || !req.gql || !redactsIn(target || 'ui') || !(state.settings.redactVarsList || []).length) return req;
+      var k = gqlKeys(req), out = Object.assign({}, req);
+      function inPayload(p) { if (!p || typeof p !== 'object' || !(k.variables in p)) return p; var c = Object.assign({}, p); c[k.variables] = gqlRedactVars(p[k.variables]); return c; }
+      function inJsonString(str, fn) { try { var o = JSON.parse(str); return JSON.stringify(fn(o)); } catch (e) { return str; } }
+      var b = req.reqBody;
+      if (typeof b === 'string') out.reqBody = inJsonString(b, inPayload);
+      else if (b && typeof b === 'object' && typeof b[k.operations] === 'string' && b[k.map] != null) {
+        out.reqBody = Object.assign({}, b); out.reqBody[k.operations] = inJsonString(b[k.operations], inPayload);
+      } else if (b && typeof b === 'object') out.reqBody = inPayload(b);
+      if (req.reqQuery && typeof req.reqQuery[k.variables] === 'string') {
+        out.reqQuery = Object.assign({}, req.reqQuery); out.reqQuery[k.variables] = inJsonString(req.reqQuery[k.variables], gqlRedactVars);
+      }
+      if (req.query) {
+        out.query = req.query.split('&').map(function (p) {
+          var i = p.indexOf('='); if (i < 0 || decodeURIComponent(p.slice(0, i)) !== k.variables) return p;
+          return p.slice(0, i) + '=' + encodeURIComponent(inJsonString(decodeURIComponent(p.slice(i + 1).replace(/\+/g, ' ')), gqlRedactVars));
+        }).join('&');
+      }
+      return out;
+    }
+    /* A GraphQL answer with errors counts as a failure (setting, on by default) */
+    function gqlFailed(r) { var s = gqlStatus(r); return s === 'invalid' || (state.settings.gqlErrorsFail && (s === 'error' || s === 'partial')); }
+    function gqlOpText(r) { return r.gql.type + ' ' + (r.gql.name || 'anonymous'); }
+    function gqlOpHtml(r) {
+      return '<span class="dl-gql-op"><span class="dl-gql-type">' + esc(r.gql.type) + '</span>' +
+        '<span class="dl-gql-name' + (r.gql.name ? '' : ' is-anon') + '">' + esc(r.gql.name || 'anonymous') + '</span></span>';
+    }
+    /* The marker next to the HTTP status: GQL, PARTIAL ×n or GQL ERROR ×n */
+    function gqlTag(r, long) {
+      if (!r.gql) return '';
+      var res = gqlResult(r), n = res ? res.errors.length : 0, times = n > 1 ? ' ×' + n : '';
+      if (res && res.status === 'invalid') return '<span class="dl-gql-tag is-err" title="The body is not a GraphQL JSON object">' + icon('alert') + (long ? 'Not GraphQL' : 'NOT GQL') + '</span>';
+      if (res && res.status === 'error') return '<span class="dl-gql-tag is-err" title="GraphQL errors, no data">' + icon('alert') + (long ? 'GraphQL error' : 'GQL ERROR') + times + '</span>';
+      if (res && res.status === 'partial') return '<span class="dl-gql-tag is-partial" title="Data with GraphQL errors">' + icon('alert') + (long ? 'Partial' : 'PARTIAL') + times + '</span>';
+      return '<span class="dl-gql-tag" title="GraphQL ' + esc(r.gql.type) + '">' + (long ? 'GraphQL' : 'GQL') + '</span>';
+    }
+    function gqlStatusText(res) {
+      if (!res) return '—';
+      var n = res.errors.length, errs = n + ' error' + (n === 1 ? '' : 's');
+      return { success: 'Success: data, no errors', partial: 'Partial: data with ' + errs, error: 'Error: ' + errs + ', no data', none: 'No data or errors in the body', invalid: 'Not a GraphQL response: the body is not a JSON object, so dio_graphql throws' }[res.status];
+    }
+    /* Re-indents one-line documents (GET ?query=, hand-written strings); keeps multi-line ones as sent */
+    function gqlFormat(doc) {
+      doc = String(doc || '').trim();
+      if (!doc || doc.indexOf('\n') >= 0) return doc;
+      var toks = doc.match(/"(?:[^"\\]|\\.)*"|\.\.\.|[$@]?[A-Za-z_]\w*|-?\d+(?:\.\d+)?|[{}()\[\]:!=,|&]/g) || [];
+      var out = '', ind = 0, paren = 0, prev = '';
+      function word(t) { return /^[$@\w"-]/.test(t); }
+      function nl() { out = out.replace(/ +$/, '') + '\n' + new Array(ind + 1).join('  '); }
+      toks.forEach(function (t) {
+        if (paren) {
+          if (t === '(') paren++;
+          if (t === ')') paren--;
+          if (t === ':' || t === ',') out += t + ' ';
+          else if (t === ')' || t === ']') out = out.replace(/[ ,]+$/, '') + t;
+          else out += ((word(t) && (word(prev) || prev === ']' || prev === '!')) ? ' ' : '') + t;
+        } else if (t === '{') { out = out.replace(/ +$/, '') + ' {'; ind++; nl(); }
+        else if (t === '}') { ind--; nl(); out += '}'; }
+        else if (t === '(') { out = out.replace(/ +$/, '') + '('; paren = 1; }
+        else if (t === ':') out += ': ';
+        else if (ind === 0) out += (prev === '}' ? '\n\n' : (out && !/[\s(]$/.test(out) ? ' ' : '')) + t;
+        else if (prev === ':' || prev === '...' || t.charAt(0) === '@' || prev === 'on') out += (/ $/.test(out) ? '' : ' ') + t;
+        else if (prev === '{') out += t;
+        else { nl(); out += t; }
+        prev = t;
+      });
+      return out.replace(/^\s+/, '');
+    }
+    function gqlHighlight(doc) {
+      var kw = /^(query|mutation|subscription|fragment|on|true|false|null)$/, next = '';
+      return esc(doc).replace(/((?<!&)#[^\n]*)|(&quot;(?:[^&]|&(?!quot;))*?&quot;)|(\.\.\.)|(\$[A-Za-z_]\w*)|(@[A-Za-z_]\w*)|((?<![&#\w])[A-Za-z_]\w*)|([{}()\[\]:!=,|]+)/g,
+        function (m, cm, st, sp, vr, dir, nm, pu) {
+          if (cm) return '<span class="pu">' + cm + '</span>';
+          if (st) return '<span class="st">' + st + '</span>';
+          if (sp || pu) { if (pu && pu.indexOf(':') >= 0) next = 'type?'; else if (pu) next = next === 'type?' ? '' : next; return '<span class="pu">' + m + '</span>'; }
+          if (vr) return '<span class="vr">' + vr + '</span>';
+          if (dir) return '<span class="kw">' + dir + '</span>';
+          var cls = '';
+          if (kw.test(nm)) { cls = 'kw'; next = /^(query|mutation|subscription|fragment)$/.test(nm) ? 'name' : (nm === 'on' ? 'type' : ''); }
+          else if (next === 'name') { cls = 'nm'; next = ''; }
+          else if (next === 'type' || (next === 'type?' && /^[A-Z]/.test(nm))) { cls = 'ty'; next = ''; }
+          else next = '';
+          return cls ? '<span class="' + cls + '">' + nm + '</span>' : nm;
+        });
+    }
+
     function matchesFilters(r) {
       /* Errors: no status code (failed without a response); 5xx has its own chip */
       if (state.filter === 'errors') {
         if (r.statusClass !== 'error') return false;
       } else if (state.filter === 'simulated') {
         if (!r.simulation) return false;
+      } else if (state.filter === 'gqlerr') {
+        var gs = gqlStatus(r);
+        if (gs !== 'error' && gs !== 'partial' && gs !== 'invalid') return false;
       } else if (state.filter !== 'all' && r.statusClass !== state.filter) {
         return false;
       }
+      if (state.kindFilter === 'http' && r.gql) return false;
+      if (state.kindFilter === 'gql' && !r.gql) return false;
       if (state.methodFilter.size && !state.methodFilter.has(r.method)) return false;
+      if (state.gqlFilter.size && !(r.gql && state.gqlFilter.has(r.gql.type))) return false;
       if (sim.ruleFilter && (!r.simulation || r.simulation.ruleId !== sim.ruleFilter)) return false;
       if (state.search) {
         var q = state.search.toLowerCase();
-        var hay = (r.method + ' ' + r.host + ' ' + r.path + ' ' + (r.query || '')).toLowerCase();
+        var hay = (r.method + ' ' + r.host + ' ' + r.path + ' ' + (r.query || '') + (r.gql ? ' graphql ' + gqlOpText(r) : '')).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
@@ -1891,6 +2257,70 @@
       if (state.view === 'list' || state.view === 'stats') render();
       setTimeout(function () { finishSimulatedRequest(id, tpl, outcome); }, 500 + Math.random() * 900);
     }
+    /* GraphQL traffic as dio_graphql sends it: extras set, POST JSON by default,
+       GET for cacheable queries, multipart for uploads */
+    var GQL_TEMPLATES = [
+      { type:'query', name:'GetCart', method:'POST', doc:'query GetCart {\n  cart { id items { sku qty } total }\n}', vars:null,
+        data:{ cart:{ id:'c_88f2', items:[ { sku:'TR2-42', qty:1 } ], total:128 } }, err:{ message:'Cart item TR2-42 is no longer available.', path:['cart', 'items', 0], extensions:{ code:'ITEM_UNAVAILABLE' } } },
+      { type:'query', name:'GetProduct', method:'GET', doc:'query GetProduct($id: ID!) { product(id: $id) { id name price stock } }', vars:{ id:'301' },
+        data:{ product:{ id:'301', name:'Trail Runner 2', price:128, stock:14 } }, err:{ message:'Field "stock" is restricted.', path:['product', 'stock'], extensions:{ code:'FORBIDDEN' } } },
+      { type:'mutation', name:'AddToCart', method:'POST', doc:'mutation AddToCart($sku: String!, $qty: Int!) {\n  addToCart(sku: $sku, qty: $qty) { id total }\n}', vars:{ sku:'TR2-42', qty:1 },
+        data:{ addToCart:{ id:'c_88f2', total:256 } }, err:{ message:'Quantity must be at most 5.', path:['addToCart'], extensions:{ code:'BAD_USER_INPUT', field:'qty' } } },
+      { type:'mutation', name:'UploadReceipt', method:'POST', upload:{ name:'receipt.jpg', size:248832 }, doc:'mutation UploadReceipt($file: Upload!) { uploadReceipt(file: $file) { id url } }', vars:{ file:null },
+        data:{ uploadReceipt:{ id:'rc_19', url:'https://cdn.example.com/receipts/rc_19.jpg' } }, err:{ message:'File too large.', path:['uploadReceipt'], extensions:{ code:'PAYLOAD_TOO_LARGE' } } },
+      { type:'query', name:'GetOrders', method:'QUERY', doc:'query GetOrders($first: Int) {\n  orders(first: $first) { id status total }\n}', vars:{ first:2 },
+        data:{ orders:[ { id:'5031', status:'SHIPPED', total:212.4 }, { id:'5030', status:'PROCESSING', total:76 } ] }, err:{ message:'Token expired.', extensions:{ code:'UNAUTHENTICATED' } } }
+    ];
+    function simulateGqlRequest() {
+      var t = GQL_TEMPLATES[Math.floor(Math.random() * GQL_TEMPLATES.length)];
+      state.simCounter += 1;
+      var id = 'sim' + state.simCounter, now = new Date(), auth = 'Bearer eyJhbGciOiJIUzI1NiJ9.REDACTED.sig';
+      var startTime = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + '.' + pad(now.getMilliseconds(), 3);
+      var payload = { query: t.doc, operationName: t.name };
+      if (t.vars) payload.variables = t.vars;
+      var req = { id: id, method: t.method, host: 'api.example.com', path: '/graphql', query: null,
+        status: null, statusClass: 'pending', duration: null, resSize: null, group: 'now', timeLabel: 'Just now', protocol: 'HTTP/2', startTime: startTime,
+        resContentType: null, resHeaders: {}, reqQuery: {}, resBody: null, timing: null,
+        gql: { source: 'dio_graphql', type: t.type, name: t.name, retries: 0, hasUploads: !!t.upload } };
+      if (t.method === 'GET') {
+        req.reqQuery = { query: t.doc, operationName: t.name };
+        if (t.vars) req.reqQuery.variables = JSON.stringify(t.vars);
+        req.query = Object.keys(req.reqQuery).map(function (k) { return k + '=' + encodeURIComponent(req.reqQuery[k]); }).join('&');
+        req.reqBody = null; req.reqContentType = null; req.reqSize = 0;
+        req.reqHeaders = { 'Accept': 'application/graphql-response+json, application/json', 'Apollo-Require-Preflight': 'true', 'Authorization': auth };
+      } else if (t.upload) {
+        req.reqContentType = 'multipart/form-data; boundary=--dio-boundary-' + (1000 + state.simCounter);
+        req.reqBody = { operations: JSON.stringify(payload), map: '{"0":["variables.file"]}', '0': t.upload.name + ' (' + t.upload.size + ' bytes)' };
+        req.reqSize = t.upload.size + JSON.stringify(payload).length;
+        req.reqHeaders = { 'Content-Type': req.reqContentType, 'Apollo-Require-Preflight': 'true', 'Authorization': auth };
+      } else {
+        req.reqContentType = 'application/json'; req.reqBody = payload; req.reqSize = JSON.stringify(payload).length;
+        req.reqHeaders = { 'Content-Type': 'application/json', 'Accept': 'application/graphql-response+json, application/json', 'Authorization': auth };
+      }
+      requests.unshift(req);
+      if (state.view === 'list' || state.view === 'stats') render();
+      setTimeout(function () { finishGqlRequest(id, t); }, 400 + Math.random() * 800);
+    }
+    function finishGqlRequest(id, t) {
+      var req = requests.find(function (r) { return r.id === id; });
+      if (!req) return;
+      var roll = Math.random(), duration = Math.round((t.upload ? 500 : 50) + Math.random() * 300);
+      req.status = 200; req.statusClass = '2xx';
+      if (roll < 0.55) req.resBody = { data: t.data };                                  // success
+      else if (roll < 0.72) req.resBody = { data: t.data, errors: [ t.err ] };          // partial: data + errors on 200
+      else if (roll < 0.88) req.resBody = { data: null, errors: [ t.err ] };            // GraphQL error on 200
+      else {                                                                            // Apollo-style 4xx with a GraphQL error body
+        req.status = 401; req.statusClass = '4xx';
+        req.resBody = { errors: [ { message: 'Token expired.', extensions: { code: 'UNAUTHENTICATED' } } ] };
+      }
+      req.duration = duration;
+      req.resContentType = 'application/graphql-response+json';
+      req.resSize = JSON.stringify(req.resBody).length;
+      req.resHeaders = { 'Content-Type': 'application/graphql-response+json; charset=utf-8', 'X-Request-Id': 'req_' + id };
+      req.timing = makeTiming(duration);
+      if (state.view === 'list' || state.view === 'stats' || (state.view === 'detail' && state.activeId === id)) render();
+      showNotificationFor(req);
+    }
     function finishSimulatedRequest(id, tpl, outcome) {
       var req = requests.find(function (r) { return r.id === id; });
       if (!req) return;
@@ -1930,17 +2360,19 @@
       if (!state.settings.notification) return;
       if (!requests.some(function (r) { return r.id === req.id; })) return;
       if (state.notifTimer) clearTimeout(state.notifTimer);
-      var bad = req.statusClass === '5xx' || req.statusClass === 'error';
-      var warn = req.statusClass === '4xx';
+      var gs = gqlStatus(req);
+      var bad = req.statusClass === '5xx' || req.statusClass === 'error' || gs === 'invalid' || (state.settings.gqlErrorsFail && gs === 'error');
+      var warn = !bad && (req.statusClass === '4xx' || (state.settings.gqlErrorsFail && gs === 'partial'));
       var iconCls = bad ? 'cbad' : warn ? 'cwarn' : '';
       notifRoot.className = 'pos-' + (state.settings.notificationPosition || 'top');
       notifRoot.innerHTML =
         '<div class="dl-notif' + (req.simulation ? ' is-sim' : '') + '">' +
           '<div class="dl-notif-icon ' + iconCls + '">' + icon(bad || warn ? 'alert' : 'check') + '</div>' +
           '<div class="dl-notif-body">' +
-            '<div class="dl-notif-top"><span class="dl-chip ' + req.method + '" style="height:18px;font-size:10px;">' + req.method + '</span><span class="dl-badge c' + req.statusClass + '" style="height:18px;">' + statusLabel(req) + '</span>' + simTag(req, false) + '</div>' +
-            '<div class="dl-notif-path">' + esc(req.path) + '</div>' +
-            '<div class="dl-notif-host">' + esc(req.host) + '</div>' +
+            '<div class="dl-notif-top"><span class="dl-chip ' + req.method + '" style="height:18px;font-size:10px;">' + req.method + '</span><span class="dl-badge c' + req.statusClass + '" style="height:18px;">' + statusLabel(req) + '</span>' + gqlTag(req).replace('class="dl-gql-tag', 'style="height:18px" class="dl-gql-tag') + simTag(req, false) + '</div>' +
+            (req.gql
+              ? '<div class="dl-notif-path">' + gqlOpHtml(req) + '</div><div class="dl-notif-host">' + esc(req.host + req.path) + '</div>'
+              : '<div class="dl-notif-path">' + esc(req.path) + '</div><div class="dl-notif-host">' + esc(req.host) + '</div>') +
           '</div>' +
           '<div class="dl-notif-actions">' +
             '<button type="button" class="dl-notif-view" data-action="open-detail-from-notif" data-id="' + req.id + '">View</button>' +
@@ -1974,13 +2406,21 @@
     }
     function buildCurl(r, target) {
       target = target || 'clipboard';
+      r = gqlMasked(r, target);
       var q = maskQuery(r.query, target);
       var parts = ['curl -X ' + r.method, "'https://" + r.host + r.path + (q ? '?' + q : '') + "'"];
       Object.keys(r.reqHeaders || {}).forEach(function (k) {
         var v = redactsIn(target) && isRedactedKey(state.settings.redactHeadersList, k) ? '[REDACTED]' : r.reqHeaders[k];
         parts.push("-H '" + k + ': ' + v + "'");
       });
-      if (r.reqBody) {
+      if (r.reqBody && /multipart\/form-data/i.test(r.reqContentType || '') && typeof r.reqBody === 'object') {
+        /* Multipart keeps its parts: -F name=value, -F name=@file (GraphQL uploads: operations, map, 0, 1…) */
+        parts = parts.filter(function (p) { return !/^-H 'Content-Type: multipart/i.test(p); });
+        Object.keys(r.reqBody).forEach(function (k) {
+          var v = String(r.reqBody[k]), f = /^(.*) \((\d+) bytes\)$/.exec(v);
+          parts.push("-F '" + k + '=' + (f ? '@' + f[1] : v.replace(/'/g, "'\\''")) + "'");
+        });
+      } else if (r.reqBody) {
         var isForm = /x-www-form-urlencoded/i.test(r.reqContentType || '') && typeof r.reqBody === 'object';
         var body = isForm
           ? Object.keys(r.reqBody).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(r.reqBody[k]); }).join('&')
@@ -2071,6 +2511,7 @@
           '<div class="host-card"><div class="host-row"><div class="host-chip alt">' + icon('check') + '</div><div><div class="host-title">Profile updated</div><div class="host-meta">Changes saved just now</div></div></div><div class="host-skeleton w80"></div><div class="host-skeleton w40"></div></div>' +
           '<div class="host-card"><div class="host-row"><div class="host-chip warn">' + icon('alert') + '</div><div><div class="host-title">Payment retry needed</div><div class="host-meta">We could not process your last payment</div></div></div></div>' +
           '<button type="button" class="host-sim-btn" data-action="simulate-request">' + icon('bolt') + '<span>Simulate a network request</span></button>' +
+          '<button type="button" class="host-sim-btn gql" data-action="simulate-gql-request"><span class="gql-mark">GQL</span><span>Simulate a GraphQL request</span></button>' +
         '</div>';
     }
     function renderBubble() {
@@ -2125,7 +2566,15 @@
               (checked ? '<span class="dl-pop-check">' + icon('check') + '</span>' : '') +
             '</button>';
           }).join('') +
-          (state.methodFilter.size ? '<div class="dl-pop-sep"></div><button type="button" class="dl-pop-item" data-action="clear-method-filter">Clear method filter</button>' : '') +
+          (state.kindFilter === 'http' ? '' : '<div class="dl-pop-sep"></div><div class="dl-pop-title">GraphQL operation</div>' +
+          ['query', 'mutation'].map(function (t) {
+            var checked = state.gqlFilter.has(t);
+            return '<button type="button" class="dl-pop-item" role="menuitemcheckbox" aria-checked="' + checked + '" data-action="toggle-gql-type" data-type="' + t + '">' +
+              '<span class="dl-gql-tag" style="flex:1;justify-content:center;height:22px;">' + t + '</span>' +
+              (checked ? '<span class="dl-pop-check">' + icon('check') + '</span>' : '') +
+            '</button>';
+          }).join('')) +
+          (state.methodFilter.size || state.gqlFilter.size ? '<div class="dl-pop-sep"></div><button type="button" class="dl-pop-item" data-action="clear-method-filter">Clear filters</button>' : '') +
         '</div>';
       }
       if (state.popover === 'overflow') {
@@ -2153,14 +2602,21 @@
       return '';
     }
 
+    /* All / HTTP / GQL, above the status chips; on HTTP the GraphQL-only filters go away */
+    function kindBar() {
+      return '<div class="dl-kindbar" role="tablist" aria-label="Request kind">' +
+        [['all', 'All'], ['http', 'HTTP'], ['gql', 'GQL']].map(function (k) {
+          return '<button type="button" class="dl-kind-btn' + (k[0] === 'gql' ? ' is-gql' : '') + '" role="tab" aria-selected="' + (state.kindFilter === k[0]) + '" data-action="set-kind" data-kind="' + k[0] + '">' + k[1] + '</button>';
+        }).join('') + '</div>';
+    }
     function segmented() {
       var defs = [
         { key: 'all', label: 'All' }, { key: '2xx', label: '2xx' }, { key: '3xx', label: '3xx' },
-        { key: '4xx', label: '4xx' }, { key: '5xx', label: '5xx' }, { key: 'errors', label: 'Errors' }, { key: 'simulated', label: 'Simulated' }
-      ];
+        { key: '4xx', label: '4xx' }, { key: '5xx', label: '5xx' }, { key: 'errors', label: 'Errors' }, { key: 'gqlerr', label: 'GQL errors' }, { key: 'simulated', label: 'Simulated' }
+      ].filter(function (d) { return d.key !== 'gqlerr' || state.kindFilter !== 'http'; });
       return '<div class="dl-segmented" role="tablist" aria-label="Filter by status">' +
         defs.map(function (d) {
-          return '<button type="button" class="dl-seg-btn' + (d.key === 'simulated' ? ' dl-sim-seg-btn' : '') + '" role="tab" aria-selected="' + (state.filter === d.key) + '" data-action="set-filter" data-filter="' + d.key + '">' +
+          return '<button type="button" class="dl-seg-btn' + (d.key === 'simulated' ? ' dl-sim-seg-btn' : d.key === 'gqlerr' ? ' dl-gql-seg-btn' : '') + '" role="tab" aria-selected="' + (state.filter === d.key) + '" data-action="set-filter" data-filter="' + d.key + '">' +
             (d.key === 'simulated' ? icon('flask') : '') + d.label + '</button>';
         }).join('') +
       '</div>';
@@ -2184,25 +2640,35 @@
       } else if (r.statusClass === 'error') {
         metaBits.push('<span class="dl-err-text">' + esc(r.error.type.replace('DioExceptionType.', '')) + '</span>');
         metaBits.push('<span>' + fmtMs(r.duration) + '</span>');
-        if (r.simulation) metaBits.push(simRowMeta(r));
       } else {
         metaBits.push('<span>' + fmtMs(r.duration) + '</span>');
         metaBits.push('<span>' + fmtBytes(r.resSize) + '</span>');
         // Body types only when at least one side has a body.
         if (r.reqContentType || r.resContentType) metaBits.push('<span>' + shortCT(r.reqContentType) + ' → ' + shortCT(r.resContentType) + '</span>');
-        if (r.simulation) metaBits.push(simRowMeta(r));
+      }
+      var gqlBits = '';
+      if (r.gql) {
+        var pl = gqlPayload(r), files = pl ? pl.uploads.length : 0;
+        if (files) gqlBits += ' <span aria-hidden="true">·</span> <span class="dl-gql-meta">↑ ' + files + ' file' + (files === 1 ? '' : 's') + '</span>';
+        if (r.gql.retries) gqlBits += ' <span aria-hidden="true">·</span> <span class="dl-gql-meta is-retry">retry #' + r.gql.retries + '</span>';
       }
       return '' +
         '<div class="dl-row-wrap" style="animation-delay:' + Math.min(idx * 35, 280) + 'ms">' +
           '<div class="dl-row-content dl-enter' + (r.simulation ? ' is-sim' : '') + '" role="button" tabindex="0" ' + triggerAttrs + '>' +
             '<div class="dl-row-top">' +
               '<span class="dl-chip ' + r.method + '">' + r.method + '</span>' +
-              right + simTag(r, true) +
+              right + gqlTag(r) + simTag(r, true) +
               '<span class="dl-row-time">' + esc(r.timeLabel) + '</span>' +
             '</div>' +
-            '<div class="dl-row-path">' + esc(r.path) + (r.query ? '<span style="color:var(--dl-text-faint)">?' + esc(maskQuery(r.query, 'ui')) + '</span>' : '') + '</div>' +
-            '<div class="dl-row-host">' + esc(r.host) + '</div>' +
-            '<div class="dl-row-meta">' + metaBits.join('<span aria-hidden="true">·</span>') +
+            /* GraphQL rows lead with the operation; the endpoint moves to the host line */
+            (r.gql
+              ? '<div class="dl-row-path">' + gqlOpHtml(r) + '</div><div class="dl-row-host">' + esc(r.host + r.path) + gqlBits + '</div>'
+              : '<div class="dl-row-path">' + esc(r.path) + (r.query ? '<span style="color:var(--dl-text-faint)">?' + esc(maskQuery(r.query, 'ui')) + '</span>' : '') + '</div>' +
+                '<div class="dl-row-host">' + esc(r.host) + '</div>') +
+            /* Stats on one line (each stat kept whole), the simulation rule on its own line below */
+            '<div class="dl-row-meta"><div class="dl-row-info">' +
+              '<div class="dl-row-stats">' + metaBits.join('<span aria-hidden="true">·</span>') + '</div>' +
+              simRowMeta(r) + '</div>' +
               '<span class="dl-row-quick">' +
                 '<button type="button" class="dl-row-qbtn danger" data-action="delete-row" data-id="' + r.id + '" aria-label="Delete request ' + esc(r.path) + '" title="Delete request">' + icon('trash') + '</button>' +
                 '<button type="button" class="dl-row-qbtn" data-action="row-share" data-id="' + r.id + '" aria-label="Share request ' + esc(r.path) + '" title="Share request">' + icon('share') + '</button>' +
@@ -2236,7 +2702,7 @@
       return '<div class="dl-screen od-screen">' +
         '<div class="dl-list-chrome">' +
           topbar('Dio Lens', { brand: true, actions: actions, searchOpen: state.searchOpen }) +
-          segmented() + simRuleFilterBar() +
+          kindBar() + segmented() + simRuleFilterBar() +
         '</div>' +
         '<div class="od-scroll" id="dl-scroll">' + body + '</div>' +
         bottomNav('list') +
@@ -2362,20 +2828,97 @@
         '<span class="dl-ov-kv-val">' + esc(str) + '</span>' +
       '</button>';
     }
+
+    /* ---------------------------------------------------------------- render: GraphQL detail blocks */
+    function gqlKv(key, value, copy) { return copyableKvField(key, key, value, copy); }
+    function gqlOverviewBox(req) {
+      if (!req.gql) return '';
+      var g = req.gql, pl = gqlPayload(req), res = gqlResult(req), custom = gqlCustomKeys(req);
+      var source = g.source === 'dio_graphql' ? 'dio_graphql (request extras)' :
+        'Request shape' + (pl ? ({ json: ' · JSON body', text: ' · JSON in a text body', multipart: ' · multipart operations + map', url: ' · URL query' })[pl.via] : '');
+      var rows =
+        gqlKv('Operation', gqlOpText(req)) +
+        (res ? gqlKv('GraphQL result', gqlStatusText(res)) : '') +
+        (res && res.errors.length ? gqlKv('Error codes', res.errors.map(function (e) { return gqlErrCode(req, e) || '—'; }).join(', ')) : '') +
+        (pl && pl.uploads.length ? gqlKv('Uploads', pl.uploads.length + ' file' + (pl.uploads.length === 1 ? '' : 's') + ' · ' + fmtBytes(pl.uploads.reduce(function (n, u) { return n + (u.size || 0); }, 0))) : '') +
+        (g.retries ? gqlKv('Attempt', 'Retry #' + g.retries + ' (resent by GqlInterceptor.retry)') : '') +
+        (custom.length ? gqlKv('Key names', custom.join(' · ')) : '') +
+        gqlKv('Detected from', source);
+      return '<div class="dl-ov-box"><div class="dl-ov-box-header"><span>GraphQL</span>' + gqlTag(req, true) + '</div>' +
+        '<div class="dl-ov-kv-list">' + rows + '</div></div>';
+    }
+    function gqlDocBlock(req, pl) {
+      var doc = gqlFormat(pl.document);
+      return '<div class="dl-ov-item"><div class="dl-ov-label">Document</div><div class="dl-body-wrap">' +
+        '<div class="dl-body-toolbar"><span class="dl-body-ct-tag">GraphQL' + (pl.via === 'url' ? ' · from URL' : pl.via === 'multipart' ? ' · from operations' : '') + '</span>' +
+          '<button type="button" class="dl-copy-btn" data-action="copy-text" data-copy="' + encodeURIComponent(pl.document) + '" data-label="Document copied">' + icon('copy') + ' Copy</button></div>' +
+        '<pre class="dl-gql-doc">' + gqlHighlight(doc) + '</pre></div></div>';
+    }
+    function gqlRequestBlocks(req) {
+      var pl = gqlPayload(req);
+      if (!pl) return '';
+      var h = gqlDocBlock(req, pl);
+      h += '<div class="dl-ov-item"><div class="dl-ov-label">Variables</div><div class="dl-body-wrap">' +
+        (pl.variables && Object.keys(pl.variables).length ? jsonBodyBlock(req, 'gql-vars', pl.variables) : '<p style="color:var(--dl-text-faint);font-size:12.5px;">No variables.</p>') + '</div></div>';
+      if (pl.uploads.length) {
+        h += '<div class="dl-ov-box"><div class="dl-ov-box-header"><span>Uploads</span><span>map</span></div>' +
+          pl.uploads.map(function (u) {
+            return '<div class="dl-gql-upl"><span class="part">' + esc(u.part) + '</span>' +
+              '<span class="od-field od-fill"><span class="fn od-truncate">' + esc(u.name) + '</span><span class="vp">→ ' + esc(u.paths.join(', ')) + '</span></span>' +
+              '<span class="sz">' + fmtBytes(u.size) + '</span></div>';
+          }).join('') + '</div>';
+      }
+      return h;
+    }
+    function gqlErrorsBox(req, res) {
+      return '<div class="dl-ov-box"><div class="dl-ov-box-header"><span>Errors · ' + res.errors.length + '</span>' +
+          '<button type="button" class="dl-ov-box-copy" data-action="copy-text" data-copy="' + encodeURIComponent(JSON.stringify(res.errors, null, 2)) + '" data-label="Errors copied">' + icon('copy') + ' Copy all</button></div>' +
+        '<div class="dl-gql-errs">' + res.errors.map(function (e) {
+          var code = gqlErrCode(req, e);
+          var loc = (e.locations || []).map(function (l) { return l.line + ':' + l.column; }).join(', ');
+          return '<div class="dl-gql-err"><div class="dl-gql-err-top"><span class="dl-gql-err-msg">' + esc(e.message || '(no message)') + '</span>' +
+              (code ? '<span class="dl-gql-code">' + esc(code) + '</span>' : '') + '</div>' +
+            (e.path ? '<div class="dl-gql-path"><b>Path</b>' + esc(e.path.join(' › ')) + '</div>' : '') +
+            (loc ? '<div class="dl-gql-path"><b>At</b>line:col ' + esc(loc) + '</div>' : '') +
+          '</div>';
+        }).join('') + '</div></div>';
+    }
+    function gqlResponseBlocks(req) {
+      var res = gqlResult(req), k = gqlKeys(req);
+      if (!res) return '';
+      var h = '<div class="dl-ov-box"><div class="dl-gql-status">' + gqlTag(req, true) + '<span>' + esc(gqlStatusText(res)) +
+        (req.statusClass !== '2xx' && res.errors.length ? ' · HTTP ' + req.status : '') + '</span></div></div>';
+      if (res.errors.length) h += gqlErrorsBox(req, res);
+      if (res.hasDataKey) {
+        h += '<div class="dl-ov-item"><div class="dl-ov-label">Data' + (k.data !== 'data' ? ' (' + esc(k.data) + ')' : '') + '</div><div class="dl-body-wrap">' +
+          (res.data == null ? '<p style="color:var(--dl-text-faint);font-size:12.5px;">null</p>' : jsonBodyBlock(req, 'gql-data', res.data)) + '</div></div>';
+      }
+      if (res.extensions != null) {
+        h += '<div class="dl-ov-item"><div class="dl-ov-label">Extensions' + (k.extensions !== 'extensions' ? ' (' + esc(k.extensions) + ')' : '') + '</div><div class="dl-body-wrap">' + jsonBodyBlock(req, 'gql-ext', res.extensions) + '</div></div>';
+      }
+      return h;
+    }
     function tabOverview(req) {
       var statusCls = req.statusClass === '2xx' ? 'status-ok' :
         req.statusClass === '4xx' ? 'status-warn' :
         (req.statusClass === '5xx' || req.statusClass === 'error') ? 'status-bad' : '';
       var statusText = statusLabel(req) + (req.statusClass==='error' ? ' · ' + req.error.type : '');
+      var gres = gqlResult(req);
+      if (gres && gres.errors.length) {
+        statusText += ' · ' + gres.errors.length + ' GraphQL error' + (gres.errors.length === 1 ? '' : 's');
+        if (state.settings.gqlErrorsFail) statusCls = gres.status === 'partial' && req.statusClass === '2xx' ? 'status-warn' : 'status-bad';
+      } else if (gres && gres.status === 'invalid') {
+        statusText += ' · not a GraphQL response'; statusCls = 'status-bad';
+      }
       /* Shown masked for the UI target, copied masked for the clipboard target */
       var curlShown = buildCurl(req, 'ui');
       var curlCmd = buildCurl(req, 'clipboard');
       function urlFor(target) {
-        var q = maskQuery(req.query, target);
+        var q = maskQuery(gqlMasked(req, target).query, target);
         return 'https://' + req.host + req.path + (q ? '?' + q : '');
       }
       function queryValue(k, target) {
-        return redactsIn(target) && isRedactedKey(state.settings.redactQueryList, k) ? '[REDACTED]' : qobj[k];
+        return redactsIn(target) && isRedactedKey(state.settings.redactQueryList, k) ? '[REDACTED]' : (gqlMasked(req, target).reqQuery || qobj)[k];
       }
       var qobj = req.reqQuery || {};
       var qkeys = Object.keys(qobj);
@@ -2397,7 +2940,7 @@
           '</div>'
         : (req.query ? copyableField('Query params', maskQuery(req.query, 'ui'), maskQuery(req.query, 'clipboard')) : '');
       return '<div class="dl-overview">' +
-        simOverviewBox(req) +
+        simOverviewBox(req) + gqlOverviewBox(req) +
         copyableField('Full URL', urlFor('ui'), urlFor('clipboard')) +
         copyableField('Host', req.host) +
         copyableField('Path', req.path) +
@@ -2425,11 +2968,28 @@
       var rv = simRequestView(original), req = rv.req;
       return '<div class="dl-tabstack">' + rv.toggle +
         headerRows(req.reqHeaders, state.settings.redactHeadersList, 'Headers', false) +
-        (Object.keys(req.reqQuery || {}).length ? headerRows(req.reqQuery, state.settings.redactQueryList, 'Query params', true) : '') +
-        '<div class="dl-ov-item"><div class="dl-ov-label">Body</div><div class="dl-body-wrap">' + bodyBlock(req, 'request') + '</div></div>' +
+        (req.gql ? gqlRequestBlocks(gqlMasked(req, 'ui')) : '') +
+        (Object.keys(req.reqQuery || {}).length ? headerRows(gqlMasked(req, 'ui').reqQuery, state.settings.redactQueryList, 'Query params', true) : '') +
+        /* GraphQL: the wire body stays one tap away */
+        (req.gql
+          ? section('gql-raw-req:' + req.id, 'Raw body', req.reqBody == null ? 'none' : shortCT(req.reqContentType), '<div class="dl-body-wrap">' + bodyBlock(gqlMasked(req, 'ui'), 'request') + '</div>')
+          : '<div class="dl-ov-item"><div class="dl-ov-label">Body</div><div class="dl-body-wrap">' + bodyBlock(req, 'request') + '</div></div>') +
       '</div>';
     }
     function tabResponse(req) {
+      var gr = req.gql && gqlResult(req);
+      if (gr && gr.status === 'invalid') {
+        return '<div class="dl-tabstack">' + gqlResponseBlocks(req) +
+          headerRows(req.resHeaders, state.settings.redactHeadersList, 'Headers', false) +
+          '<div class="dl-ov-item"><div class="dl-ov-label">Body</div><div class="dl-body-wrap">' + bodyBlock(req, 'response') + '</div></div>' +
+        '</div>';
+      }
+      if (gr) {
+        return '<div class="dl-tabstack">' + gqlResponseBlocks(req) +
+          headerRows(req.resHeaders, state.settings.redactHeadersList, 'Headers', false) +
+          section('gql-raw-res:' + req.id, 'Raw body', shortCT(req.resContentType), '<div class="dl-body-wrap">' + bodyBlock(req, 'response') + '</div>') +
+        '</div>';
+      }
       return '<div class="dl-tabstack">' +
         headerRows(req.resHeaders, state.settings.redactHeadersList, 'Headers', false) +
         '<div class="dl-ov-item"><div class="dl-ov-label">Body</div><div class="dl-body-wrap">' + bodyBlock(req, 'response') + '</div></div>' +
@@ -2484,9 +3044,11 @@
           '<div class="dl-dh-top">' +
             '<button type="button" class="dl-btn-icon" data-action="back-to-list" aria-label="Back to request list" style="margin-top:2px">' + icon('chevronLeft') + '</button>' +
             '<div class="dl-dh-url">' +
-              '<div class="u-line1"><span class="dl-chip ' + req.method + '">' + req.method + '</span>' + statusBadge + simDetailTag(req) + '</div>' +
-              '<div class="dl-dh-path">' + esc(req.path) + '</div>' +
-              '<div class="dl-dh-host">' + esc(req.host) + (req.query ? '?' + esc(req.query) : '') + '</div>' +
+              '<div class="u-line1"><span class="dl-chip ' + req.method + '">' + req.method + '</span>' + statusBadge + gqlTag(req) + simDetailTag(req) + '</div>' +
+              (req.gql
+                ? '<div class="dl-dh-path">' + gqlOpHtml(req) + '</div><div class="dl-dh-host">' + esc(req.host + req.path) + '</div>'
+                : '<div class="dl-dh-path">' + esc(req.path) + '</div>' +
+                  '<div class="dl-dh-host">' + esc(req.host) + (req.query ? '?' + esc(req.query) : '') + '</div>') +
             '</div>' +
             /* Delete (no confirmation) sits with the theme button */
             '<button type="button" class="dl-btn-icon danger" data-action="delete-detail" data-id="' + req.id + '" aria-label="Delete request" title="Delete request" style="margin-top:2px">' + icon('trash') + '</button>' +
@@ -2578,6 +3140,7 @@
             '<button type="button" class="dl-panel-head" data-action="open-rank-detail" data-kind="mostCalled"><h2>Most-called endpoints</h2>' + icon('chevronRight', 'chev') + '</button>' +
             rankList(STATS.mostCalled, 'count', '×', maxCalled) +
           '</div>' +
+          gqlStatsPanel(statReqs) +
           '<div class="dl-panel">' +
             '<button type="button" class="dl-panel-head" data-action="open-rank-detail" data-kind="topHosts"><h2>Top hosts</h2>' + icon('chevronRight', 'chev') + '</button>' +
             rankList(STATS.topHosts, 'count', '×', maxHost) +
@@ -2587,6 +3150,30 @@
       '</div>';
     }
 
+    /* GraphQL requests share one endpoint, so they are ranked by operation instead */
+    function gqlStatsPanel(list) {
+      var ops = {}, order = [];
+      list.forEach(function (r) {
+        if (!r.gql) return;
+        var key = gqlOpText(r);
+        if (!ops[key]) { ops[key] = { r: r, count: 0, ms: 0, timed: 0, errors: 0, retries: 0 }; order.push(key); }
+        var o = ops[key]; o.count++;
+        if (r.duration != null) { o.ms += r.duration; o.timed++; }
+        if (gqlFailed(r) || r.statusClass === '4xx' || r.statusClass === '5xx' || r.statusClass === 'error') o.errors++;
+        if (r.gql.retries) o.retries++;
+      });
+      if (!order.length) return '';
+      order.sort(function (a, b) { return ops[b].count - ops[a].count || ops[b].errors - ops[a].errors; });
+      return '<div class="dl-panel"><div class="dl-panel-head" style="cursor:default"><h2>GraphQL operations</h2></div>' +
+        '<div class="dl-gql-ops">' + order.map(function (key) {
+          var o = ops[key];
+          return '<div class="dl-gql-oprow"><div class="top">' + gqlOpHtml(o.r) + '<span class="val" style="font-weight:700;color:var(--dl-text-muted)">' + o.count + '×</span></div>' +
+            '<div class="nums"><span>avg ' + fmtMs(o.timed ? Math.round(o.ms / o.timed) : null) + '</span>' +
+              (o.errors ? '<span class="bad">' + o.errors + ' failed</span>' : '<span>0 failed</span>') +
+              (o.retries ? '<span>' + o.retries + ' retr' + (o.retries === 1 ? 'y' : 'ies') + '</span>' : '') +
+              '<span class="od-truncate">' + esc(o.r.host + o.r.path) + '</span></div></div>';
+        }).join('') + '</div></div>';
+    }
     function computeLargest() {
       var m = {};
       requests.forEach(function(r){
@@ -2674,6 +3261,10 @@
               '</select>' +
             '</div></div>' +
         '</div>' +
+        '<div class="dl-set-section"><h3>GraphQL</h3>' +
+          '<div class="dl-set-row"><div class="set-label"><div class="set-title">GraphQL errors are failures</div><div class="set-desc">A 2xx answer with an errors list counts as failed in badges, Overview and stats</div></div>' + switchEl('gqlErrorsFail', s.gqlErrorsFail) + '</div>' +
+          '<p class="dl-set-note">' + icon('info') + '<span>Subscriptions run over a WebSocket, not Dio, so they don\'t appear here. Queries and mutations sent over GET, POST or QUERY do.</span></p>' +
+        '</div>' +
         '<div class="dl-set-section"><h3>Entry point</h3>' +
           '<div class="dl-set-row"><div class="set-label"><div class="set-title">Show notification</div><div class="set-desc">Persistent notification while capturing in the background</div></div>' + switchEl('notification', s.notification) + '</div>' +
           (s.notification ? '<div class="dl-set-row"><div class="set-label"><div class="set-title">Notification position</div><div class="set-desc">Top, center or bottom of screen</div></div>' +
@@ -2705,7 +3296,8 @@
               }).join('') +
             '</div></div>' +
           ((s.redactionTargets || []).length ? '<div class="dl-set-field"><div class="dl-set-field-label">Header keys to redact</div><input class="dl-set-input" type="text" data-action="set-redact-list" data-type="headers" value="' + esc((s.redactHeadersList||[]).join(', ')) + '" placeholder="authorization, cookie, x-api-key"></div>' +
-            '<div class="dl-set-field"><div class="dl-set-field-label">Query keys to redact</div><input class="dl-set-input" type="text" data-action="set-redact-list" data-type="query" value="' + esc((s.redactQueryList||[]).join(', ')) + '" placeholder="token, apikey, password"></div>' : '') +
+            '<div class="dl-set-field"><div class="dl-set-field-label">Query keys to redact</div><input class="dl-set-input" type="text" data-action="set-redact-list" data-type="query" value="' + esc((s.redactQueryList||[]).join(', ')) + '" placeholder="token, apikey, password"></div>' +
+            '<div class="dl-set-field"><div class="dl-set-field-label">GraphQL variable keys to redact</div><input class="dl-set-input" type="text" data-action="set-redact-list" data-type="vars" value="' + esc((s.redactVarsList||[]).join(', ')) + '" placeholder="password, token, secret"><div class="dl-set-field-hint">At any depth, in the body and in a GET request\'s variables parameter</div></div>' : '') +
         '</div>' +
         '<div class="dl-set-section"><h3>Export</h3><div class="dl-export-row">' +
           '<button type="button" class="dl-act-btn" data-action="export" data-format="HAR">' + icon('download') + ' HAR</button>' +
@@ -2816,7 +3408,15 @@
       { key:'malformed', label:'Malformed body', icon:'code' },
       { key:'mock', label:'Mock response', icon:'box' }
     ];
-    var SIM_BEH_LABEL = {}; SIM_BEHAVIORS.forEach(function (b) { SIM_BEH_LABEL[b.key] = b.label; });
+    var SIM_GQL_BEHAVIORS = [
+      { key:'gqlerror', label:'GraphQL error', icon:'alert' },
+      { key:'gqldata', label:'Mock data', icon:'box' },
+      { key:'real', label:'Real response', icon:'globe' },
+      { key:'error', label:'HTTP error', icon:'server' },
+      { key:'network', label:'Network failure', icon:'wifiOff' },
+      { key:'malformed', label:'Malformed body', icon:'code' }
+    ];
+    var SIM_BEH_LABEL = {}; SIM_BEHAVIORS.concat(SIM_GQL_BEHAVIORS).forEach(function (b) { SIM_BEH_LABEL[b.key] = b.label; });
     var SIM_NET = [
       { key:'connectionTimeout', title:'Connection timeout', desc:"Server didn't accept the connection in time", icon:'hourglass', timeout:true, chip:'Timeout',
         msg:'The request connection took longer than 0:00:10.000000 and it was aborted.' },
@@ -2879,8 +3479,12 @@
     function simRule(o) {
       var r = {
         id: '', name: '', enabled: true, createdAt: 0, sourceRequestId: null,
-        match: { preset: 'endpoint', method: 'GET', host: SIM_HOST, path: '/', query: '', ids: false, client: '' },
-        request: { redirect: { scheme: 'https', host: '', port: '' }, path: { mode: 'prefix', from: '', to: '' }, query: [], headers: [],
+        /* kind: 'http' matches method + host + path; 'graphql' matches GraphQL operations only (match.gqlOnly) and answers in GraphQL shape */
+        kind: 'http',
+        match: { preset: 'endpoint', method: 'GET', host: SIM_HOST, path: '/', query: '', ids: false, client: '', gqlOnly: false, gqlType: '*', gqlName: '' },
+        /* GraphQL outcome: data (mock data / partial), errors, partial. HTTP status lives in `status` like any rule */
+        gql: { data: { type: 'json', text: '' }, errors: [], partial: false },
+        request: { redirect: { scheme: 'https', host: '', port: '' }, path: { mode: 'prefix', from: '', to: '' }, query: [], headers: [], vars: [], gqlMethod: '',
           body: { on: false, type: 'json', text: '', fields: [], file: null, fstate: 'idle' }, method: '' },
         behavior: 'error', status: 500, headers: [],
         body: { type: 'none', text: '', fields: [], file: null, fstate: 'idle' },
@@ -2898,7 +3502,61 @@
       if (r.apply.left == null) r.apply.left = r.apply.n;
       return r;
     }
-    function M(method, path, extra) { return Object.assign({ preset: 'endpoint', method: method, host: SIM_HOST, path: path, query: '', ids: false, client: '' }, extra || {}); }
+    function M(method, path, extra) { return Object.assign({ preset: 'endpoint', method: method, host: SIM_HOST, path: path, query: '', ids: false, client: '', gqlType: '*', gqlName: '' }, extra || {}); }
+    function GE(message, code, path) { return { enabled: true, message: message || '', code: code || '', path: path || '' }; }
+    var SIM_GQL_CODES = ['UNAUTHENTICATED', 'FORBIDDEN', 'BAD_USER_INPUT', 'NOT_FOUND', 'INTERNAL_SERVER_ERROR'];
+    /* GraphQL part of a match: only GraphQL requests, any type and any name when unset */
+    function simGqlOn(m) { return !!(m.gqlOnly || (m.gqlType && m.gqlType !== '*') || m.gqlName); }
+    function simGqlMatches(m, r) {
+      if (!simGqlOn(m)) return true;
+      if (!r.gql) return false;
+      if (m.gqlType && m.gqlType !== '*' && m.gqlType !== r.gql.type) return false;
+      if (m.gqlName && m.gqlName !== (r.gql.name || '')) return false;
+      return true;
+    }
+    function simGqlOpText(m) {
+      var t = m.gqlType && m.gqlType !== '*' ? m.gqlType : '';
+      return m.gqlName ? (t ? t + ' ' : '') + m.gqlName : t ? 'any ' + t : 'any operation';
+    }
+    /* Key names of the endpoint (gql.keyNames of the request the rule came from), defaults otherwise */
+    function simGqlKeysFor(rule) {
+      var src = rule.sourceRequestId && simReqById(rule.sourceRequestId);
+      return src && src.gql ? gqlKeys(src) : Object.assign({}, GQL_KEYS);
+    }
+    function simGqlData(rule) {
+      var t = (rule.gql.data.text || '').trim();
+      if (!t) return { ok: true, value: null };
+      try { return { ok: true, value: JSON.parse(t) }; } catch (e) { return { ok: false }; }
+    }
+    /* The JSON the app receives for a GraphQL outcome */
+    function simGqlBody(rule) {
+      var k = simGqlKeysFor(rule), g = rule.gql, out = {}, data = simGqlData(rule);
+      var value = data.ok ? data.value : '⚠ data is not valid JSON';
+      if (rule.behavior === 'gqldata') { out[k.data] = value; return out; }
+      if (g.partial) out[k.data] = value;
+      else if (rule.status === 200) out[k.data] = null;
+      out[k.errors] = g.errors.filter(function (e) { return e.enabled; }).map(function (e) {
+        var o = { message: e.message };
+        if (e.path) o.path = e.path.split('.').map(function (p) { return /^\d+$/.test(p) ? +p : p; });
+        if (e.code) { o.extensions = {}; o.extensions[k.errorCode] = e.code; }
+        return o;
+      });
+      return out;
+    }
+    function simKindChange(d, kind) {
+      if ((d.kind || 'http') === kind) return;
+      var m = d.match, s = d.ui.seed;
+      d.kind = kind;
+      if (kind === 'graphql') {
+        if (s.gql) Object.assign(m, simPresetMatch(d, 'operation'));
+        else { Object.assign(m, { preset: 'custom', method: '*', query: '', gqlOnly: true }); if (!m.path || m.path === '*' || m.path === '/*' || m.path === '/') m.path = '/graphql'; }
+        if (d.behavior === 'error' || d.behavior === 'mock') simBehaviorChange(d, 'gqlerror');
+      } else {
+        Object.assign(m, s.req ? simPresetMatch(d, 'endpoint') : { gqlOnly: false, gqlType: '*', gqlName: '', method: m.method === '*' ? 'POST' : m.method });
+        if (d.behavior === 'gqlerror' || d.behavior === 'gqldata') simBehaviorChange(d, 'error');
+      }
+    }
+    var SIM_GQL_ERROR = '{\n  "data": null,\n  "errors": [\n    {\n      "message": "Invalid email or password.",\n      "path": ["login"],\n      "extensions": { "code": "UNAUTHENTICATED" }\n    }\n  ]\n}';
 
     var sim = {
       paused: false, filter: 'all', search: '', searchOpen: false, statsInclude: false, ruleFilter: null,
@@ -2934,7 +3592,19 @@
             ffile('avatar', [ { name:'avatar.png', size:186368, contentType:'image/png' } ]),
             ffile('photos[]', [ { name:'beach.jpg', size:655360, contentType:'image/jpeg' }, { name:'team.png', size:419840, contentType:'image/png' }, { name:'menu.pdf', size:98304, contentType:'application/pdf' } ]),
             ff('debug', 'true', false) ] },
-          hits:2, lastFired:'22 min ago', firedToday:true })
+          hits:2, lastFired:'22 min ago', firedToday:true }),
+        simRule({ id:'rule-gql-login', kind:'graphql', name:'Login rejected', createdAt:12, sourceRequestId:'sim-f',
+          match: M('*', '/graphql', { preset:'operation', host:'api.example.com', gqlOnly:true, gqlType:'mutation', gqlName:'Login' }),
+          behavior:'gqlerror', status:200, gql:{ errors:[ GE('Invalid email or password.', 'UNAUTHENTICATED', 'login') ] }, hits:1, lastFired:'1 min ago', firedToday:true }),
+        simRule({ id:'rule-gql-feed-down', kind:'graphql', name:'Feed resolver fails', enabled:false, createdAt:13,
+          match: M('*', '/graphql', { preset:'custom', host:'api.example.com', gqlOnly:true, gqlType:'query', gqlName:'GetFeed' }),
+          behavior:'gqlerror', status:200, gql:{ partial:true, data:{ type:'json', text:'{\n  "feed": []\n}' }, errors:[ GE('Feed service timed out.', 'INTERNAL_SERVER_ERROR', 'feed') ] } }),
+        simRule({ id:'rule-gql-mutations-401', kind:'graphql', name:'Every mutation signed out', enabled:false, createdAt:14,
+          match: M('*', '/graphql', { preset:'custom', host:'api.example.com', gqlOnly:true, gqlType:'mutation', gqlName:'' }),
+          behavior:'gqlerror', status:401, gql:{ errors:[ GE('Token expired.', 'UNAUTHENTICATED', '') ] } }),
+        simRule({ id:'rule-gql-empty-cart', kind:'graphql', name:'Empty cart', enabled:false, createdAt:15,
+          match: M('*', '/graphql', { preset:'custom', host:'api.example.com', gqlOnly:true, gqlType:'query', gqlName:'GetCart' }),
+          behavior:'gqldata', status:200, gql:{ data:{ type:'json', text:'{\n  "cart": { "id": "c_88f2", "items": [], "total": 0 }\n}' } }, request:{ vars:[], headers:[] } })
       ]
     };
 
@@ -2963,6 +3633,13 @@
         error:{ type:'DioExceptionType.receiveTimeout', message:'The request took longer than 0:00:10.000000 to receive data. It was aborted.',
           stack:'DioException [receiveTimeout]: The request took longer than 0:00:10.000000 to receive data.\n    at DioLensSimulationAdapter.fetch (package:dio_lens/src/simulation/adapter.dart:88)\n    at DioMixin._dispatchRequest (package:dio/src/dio_mixin.dart:432)\n    at DioMixin.fetch (package:dio/src/dio_mixin.dart:386)\n    at FeedRepository.load (package:app/data/feed_repository.dart:31)\n    <asynchronous suspension>' },
         simulation:{ ruleId:'rule-flaky-feed', ruleName:'Flaky feed', behavior:'network', effect:'Timeout' } });
+      at('g2', { id:'sim-f', method:'POST', host:'api.example.com', path:'/graphql', status:200, statusClass:'2xx', duration:6, reqSize:156, resSize:164,
+        group:'now', timeLabel:'Just now', startTime:'14:32:12.880', reqContentType:'application/json', resContentType:'application/json',
+        reqHeaders:{ 'Content-Type':'application/json' }, resHeaders:{ 'Content-Type':'application/json' },
+        reqBody:{ query:'mutation Login($email: String!, $password: String!) {\n  login(email: $email, password: $password) { accessToken }\n}', operationName:'Login', variables:{ email:'ava.thompson@example.com', password:'SuperSecret!23' } },
+        resBody:JSON.parse(SIM_GQL_ERROR),
+        gql:{ source:'dio_graphql', type:'mutation', name:'Login', retries:0 },
+        simulation:{ ruleId:'rule-gql-login', ruleName:'Login rejected', behavior:'gqlerror', effect:'GraphQL error' } });
       at('r9', { id:'sim-d', method:'GET', host:SIM_HOST, path:'/v1/config', status:200, statusClass:'2xx', duration:212, resSize:164,
         group:'earlier', timeLabel:'1 hr ago', startTime:'13:30:12.300', reqContentType:null, resContentType:'application/json',
         reqHeaders:{ 'Accept':'application/json', 'Authorization':auth, 'X-App-Version':'3.2.0' },
@@ -2995,7 +3672,7 @@
     function simFmtS(v) { v = Math.round(v * 10) / 10; return (v % 1 ? v.toFixed(1) : String(v)) + ' s'; }
     function simDelayLabel(dl) { return dl.range ? simFmtS(dl.min).replace(' s', '') + ' – ' + simFmtS(dl.max) : simFmtS(dl.value); }
     function simActiveCount() { return sim.rules.filter(function (r) { return r.enabled; }).length; }
-    function simMadeUp(r) { return r.behavior === 'error' || r.behavior === 'mock' || r.behavior === 'network' || (r.behavior === 'malformed' && r.malformed.source === 'madeup'); }
+    function simMadeUp(r) { return r.behavior === 'gqlerror' || r.behavior === 'gqldata' || r.behavior === 'error' || r.behavior === 'mock' || r.behavior === 'network' || (r.behavior === 'malformed' && r.malformed.source === 'madeup'); }
     function simKeepRealAllowed(r) { return r.behavior === 'real' || (r.behavior === 'malformed' && r.malformed.source === 'corrupt'); }
     function simWild(path) {
       return path.split('/').map(function (s) {
@@ -3015,11 +3692,12 @@
       if (m.method !== '*' && m.method !== r.method) return false;
       if (!simPatMatch(m.path, r.path)) return false;
       if (m.query && m.query !== (r.query || '')) return false;
+      if (!simGqlMatches(m, r)) return false;
       return true;
     }
-    /* Exact query > exact path > path pattern > whole host; at the same level a specific method beats "any method" */
+    /* GraphQL operation > exact query > exact path > path pattern > whole host; at the same level a specific method beats "any method" */
     function simSpecificity(m) {
-      var lvl = m.query ? 4 : (!m.path || m.path === '*' || m.path === '/*') ? 1 : m.path.indexOf('*') >= 0 ? 2 : 3;
+      var lvl = m.gqlName ? 7 : (m.gqlType && m.gqlType !== '*') ? 6 : m.gqlOnly ? 5 : m.query ? 4 : (!m.path || m.path === '*' || m.path === '/*') ? 1 : m.path.indexOf('*') >= 0 ? 2 : 3;
       return lvl * 2 + (m.method && m.method !== '*' ? 1 : 0);
     }
     function simRank(a, b) { return simSpecificity(b.match) - simSpecificity(a.match) || b.createdAt - a.createdAt; }
@@ -3030,6 +3708,7 @@
       return c[0] || null;
     }
     function simMatchText(m) {
+      if (m.gqlOnly) return simGqlOpText(m) + ' · ' + (m.host || 'any host') + (m.path === '*' ? '/*' : (m.path || '/'));
       return (m.method === '*' ? '*' : m.method) + ' ' + (m.host || 'any host') + (m.path === '*' ? '/*' : (m.path || '/')) + (m.query ? '?' + m.query : '');
     }
     function simPathsOverlap(a, b) {
@@ -3043,6 +3722,8 @@
       if (!m1.host || m1.host !== m2.host) return false;
       if (m1.method !== '*' && m2.method !== '*' && m1.method !== m2.method) return false;
       if (m1.query && m2.query && m1.query !== m2.query) return false;
+      if (m1.gqlName && m2.gqlName && m1.gqlName !== m2.gqlName) return false;
+      if (m1.gqlType && m2.gqlType && m1.gqlType !== '*' && m2.gqlType !== '*' && m1.gqlType !== m2.gqlType) return false;
       return simPathsOverlap(m1.path, m2.path);
     }
     function simParseQuery(q) {
@@ -3081,9 +3762,23 @@
     /* What the request looks like after the rule's rewrites */
     function simSentParts(rule, seed) {
       var rq = rule.request, rd = rq.redirect;
-      var pairs = simApplyEdits(simParseQuery(seed.query), rq.query);
+      var pairs = simApplyEdits(simParseQuery(seed.query), rq.query), method = rq.method || seed.method;
+      if (rule.kind === 'graphql' && rq.gqlMethod && rq.gqlMethod !== seed.method) {
+        var pl = seed.req && seed.req.gql ? gqlPayload(seed.req) : null, k = seed.req ? gqlKeys(seed.req) : GQL_KEYS;
+        var isMutation = (seed.gql && seed.gql.type === 'mutation') || rule.match.gqlType === 'mutation';
+        if (!isMutation || rq.gqlMethod === 'POST') {
+          method = rq.gqlMethod;
+          var gqlParams = [k.query, k.operationName, k.variables];
+          pairs = pairs.filter(function (q) { return gqlParams.indexOf(q[0]) === -1; });
+          if (method === 'GET') {
+            pairs.push([k.query, '…']);
+            if (pl && pl.operationName) pairs.push([k.operationName, pl.operationName]);
+            if (pl && pl.variables && Object.keys(pl.variables).length) pairs.push([k.variables, '{…}']);
+          }
+        }
+      }
       return {
-        method: rq.method || seed.method,
+        method: method,
         scheme: rd.host ? rd.scheme : 'https',
         host: rd.host ? rd.host + (rd.port ? ':' + rd.port : '') : seed.host,
         path: simRewritePath(seed.path, rq.path, rule.match.path),
@@ -3101,6 +3796,8 @@
       simEnabledEdits(rq.headers).forEach(function (e) { out.push(e.op === 'remove' ? '− ' + e.name : '+ ' + e.name + ': ' + e.value); });
       if (rq.body.on) out.push('Body replaced');
       if (rq.method) out.push('Method → ' + rq.method);
+      simEnabledEdits(rq.vars || []).forEach(function (e) { out.push(e.op === 'remove' ? '− $' + e.name : '$' + e.name + ' = ' + e.value); });
+      if (rule.kind === 'graphql' && rq.gqlMethod) out.push('Sent as ' + rq.gqlMethod);
       return out;
     }
     function simReqSummary(rule) {
@@ -3113,6 +3810,8 @@
       if (chg) bits.push(chg + (chg === 1 ? ' header changed' : ' headers changed'));
       if (rq.body.on) bits.push('Body replaced');
       if (rq.method) bits.push('Method → ' + rq.method);
+      var v = simEnabledEdits(rq.vars || []).length; if (v) bits.push(v + (v === 1 ? ' variable changed' : ' variables changed'));
+      if (rule.kind === 'graphql' && rq.gqlMethod) bits.push('Sent as ' + rq.gqlMethod);
       return bits.join(' · ');
     }
     function simBodyCT(b) {
@@ -3141,6 +3840,7 @@
     function simEffectiveBody(rule) {
       if (rule.behavior === 'malformed') return { type: rule.malformed.kind === 'html' ? 'html' : 'json', text: simFind(SIM_MAL, rule.malformed.kind).body };
       if (rule.behavior === 'error' || rule.behavior === 'mock') return rule.body;
+      if (rule.behavior === 'gqlerror' || rule.behavior === 'gqldata') return { type: 'json', text: JSON.stringify(simGqlBody(rule), null, 2) };
       return null;
     }
     function simCTKind(v) {
@@ -3171,7 +3871,13 @@
     /* Short labels for what a rule does: list chips, request meta line */
     function simChips(rule) {
       var c = [], b = rule.behavior, rq = rule.request;
-      if (b === 'error') c.push(rule.status + ({ html:' · HTML', text:' · Text' }[rule.body.type] || ''));
+      if (b === 'gqlerror') {
+        var codes = rule.gql.errors.filter(function (e) { return e.enabled && e.code; }).map(function (e) { return e.code; });
+        c.push((rule.gql.partial ? 'Partial' : 'GQL error') + (rule.status !== 200 ? ' · ' + rule.status : ''));
+        if (codes.length) c.push(codes[0] + (codes.length > 1 ? ' +' + (codes.length - 1) : ''));
+      }
+      else if (b === 'gqldata') c.push('Mock data');
+      else if (b === 'error') c.push(rule.status + ({ html:' · HTML', text:' · Text' }[rule.body.type] || ''));
       else if (b === 'network') c.push(simFind(SIM_NET, rule.network.kind).chip);
       else if (b === 'malformed') c.push(simFind(SIM_MAL, rule.malformed.kind).chip + (typeof rule.status === 'number' && rule.status !== 200 ? ' · ' + rule.status : ''));
       else if (b === 'mock') c.push('Mock ' + rule.status);
@@ -3195,26 +3901,38 @@
     }
     function simSeedFor(rule) {
       var src = rule.sourceRequestId && simReqById(rule.sourceRequestId);
-      if (src) return { method: src.method, host: src.host, path: src.path, query: src.query || '', req: src };
+      if (src) return { method: src.method, host: src.host, path: src.path, query: src.query || '', req: src, gql: src.gql || null };
       var m = rule.match;
       return { method: m.method === '*' ? 'GET' : m.method, host: m.host, path: m.path === '*' ? '/' : (m.path || '/'), query: m.query || '', req: null };
     }
     function simPresetMatch(d, preset) {
       var s = d.ui.seed, p = d.match.ids ? simWild(s.path) : s.path;
-      var m = { preset: preset, host: s.host, client: d.match.client, ids: d.match.ids, query: '' };
+      var m = { preset: preset, host: s.host, client: d.match.client, ids: d.match.ids, query: '', gqlOnly: false, gqlType: '*', gqlName: '' };
+      if (d.kind === 'graphql') {
+        /* GraphQL operations travel as POST, GET or QUERY to one path, so the method is left open */
+        m.gqlOnly = true; m.method = '*'; m.path = s.path;
+        if (s.gql && preset === 'operation') { m.gqlType = s.gql.type; m.gqlName = s.gql.name || ''; }
+        else if (s.gql && preset === 'optype') m.gqlType = s.gql.type;
+        return m;
+      }
       if (preset === 'request') { m.method = s.method; m.path = p; m.query = s.query || ''; }
       else if (preset === 'endpoint') { m.method = s.method; m.path = p; }
       else if (preset === 'path') { m.method = '*'; m.path = p; }
       else { m.method = '*'; m.path = '*'; }
       return m;
     }
-    function simDefaultName(d) { return (d.match.method === '*' ? '' : d.match.method + ' ') + (d.match.path === '*' ? d.match.host + '/*' : (d.match.path || '/')); }
+    function simDefaultName(d) {
+      if (d.match.gqlOnly) return d.match.gqlName ? simGqlOpText(d.match) : simGqlOpText(d.match).replace(/^any/, 'Any') + ' on ' + (d.match.path || '/');
+      return (d.match.method === '*' ? '' : d.match.method + ' ') + (d.match.path === '*' ? d.match.host + '/*' : (d.match.path || '/')); }
     function simShortTarget(d) { return simDefaultName(d); }
     function simChangesSomething(d) {
       return d.delay.on || d.status !== 'real' || simEnabledEdits(d.headers).length > 0 || simRewriteChanges(d).length > 0;
     }
     function simSaveProblem(d) {
       if (!d.match.host) return 'Add a host to match';
+      if (d.kind === 'graphql' && !d.match.path) return 'Add the GraphQL endpoint path';
+      if (d.behavior === 'gqlerror' && !d.gql.errors.some(function (e) { return e.enabled && e.message.trim(); })) return 'Add an error message';
+      if ((d.behavior === 'gqldata' || (d.behavior === 'gqlerror' && d.gql.partial)) && !simGqlData(d).ok) return 'Fix the data JSON first';
       if (d.behavior !== 'network' && d.ui && d.ui.customOpen && d.ui.customInvalid) return 'Use a code from 100 to 599';
       if (d.behavior === 'real' && !simChangesSomething(d)) return 'Change the request, the status, a header or add a delay';
       return '';
@@ -3394,7 +4112,7 @@
             '<span class="dl-sim-rule-name od-truncate">' + esc(r.name) + '</span>' +
             '<span class="dl-sim-chips">' + chips + '</span>' +
           '</div>' +
-          '<div class="dl-sim-rule-match"><span class="dl-sim-mdot m-' + mcls + '" aria-hidden="true"></span><span class="dl-sim-mono dl-sim-ltr od-truncate">' + esc(simMatchText(r.match)) + '</span></div>' +
+          '<div class="dl-sim-rule-match">' + (r.kind === 'graphql' ? '<span class="dl-gql-tag" style="height:18px;font-size:9.5px;padding:0 5px">GQL</span>' : '<span class="dl-sim-mdot m-' + mcls + '" aria-hidden="true"></span>') + '<span class="dl-sim-mono dl-sim-ltr od-truncate">' + esc(simMatchText(r.match)) + '</span></div>' +
           (att.any && !sel ? '<button type="button" class="dl-sim-attn" data-action="sim-fix" data-id="' + r.id + '"><span class="dl-sim-attn-dot" aria-hidden="true"></span>' + esc(simAttentionText(att)) + icon('chevronRight') + '</button>' : '') +
           '<div class="dl-row-meta dl-sim-rule-meta"><span class="dl-sim-rule-stat">' + esc(simRuleMeta(r)) + '</span>' +
             (sel ? '' : '<span class="dl-row-quick">' +
@@ -3551,7 +4269,12 @@
     function simEditorBody(d) {
       return '<div class="dl-sim-field"><label class="dl-sim-label" for="dl-sim-name">Rule name</label>' +
           '<input id="dl-sim-name" class="dl-sim-input" type="text" data-bind="name" value="' + esc(d.name) + '" placeholder="' + esc(simDefaultName(d)) + '" autocomplete="off"></div>' +
-        simMatchSection(d) + simRequestSection(d) + simBehaviorSection(d) + simDelaySection(d) + simApplySection(d) +
+        '<div class="dl-sim-field dl-sim-kind"><span class="dl-sim-label">Rule type</span>' +
+          simSeg([['http', 'HTTP'], ['graphql', 'GraphQL']], d.kind || 'http', 'sim-kind', '', 'Rule type') +
+          '<span class="dl-sim-help">' + (d.kind === 'graphql'
+            ? 'Matches GraphQL operations by type and name, and answers in GraphQL shape'
+            : 'Matches any request by method, host and path') + '</span></div>' +
+        (d.kind === 'graphql' ? simGqlMatchSection(d) : simMatchSection(d)) + simRequestSection(d) + simBehaviorSection(d) + simDelaySection(d) + simApplySection(d) +
         '<div data-live="conflict">' + simLive('conflict') + '</div>';
     }
 
@@ -3585,8 +4308,83 @@
       return h + '</section>';
     }
 
+    /* S2 · Which operations (GraphQL rules) */
+    function simGqlMatchSection(d) {
+      var m = d.match, u = d.ui, s = u.seed, type = m.gqlType || '*';
+      var h = '<section class="dl-sim-sec" aria-labelledby="dl-sim-match-h"><h3 class="dl-sim-h" id="dl-sim-match-h">Which operations</h3>';
+      if (s.gql) h += '<div class="dl-sim-opts" role="radiogroup" aria-labelledby="dl-sim-match-h" data-live="presets">' + simLive('presets') + '</div>';
+      else h += '<p class="dl-sim-caption">Not started from a captured request. Set the endpoint and the operation below.</p>';
+      /* Operations Dio Lens has seen on this endpoint, as one-tap suggestions */
+      var seen = [], keys = {};
+      requests.forEach(function (r) {
+        if (!r.gql || !r.gql.name || r.host !== m.host || r.path !== m.path || (type !== '*' && r.gql.type !== type)) return;
+        var k = r.gql.type + ' ' + r.gql.name; if (keys[k]) return; keys[k] = 1; seen.push(r.gql);
+      });
+      h += '<div class="dl-sim-grid2">' +
+          '<div class="dl-sim-field"><label class="dl-sim-label" for="dl-sim-m-host">Host</label>' +
+            '<input id="dl-sim-m-host" class="dl-sim-input mono" type="text" data-bind="match.host" value="' + esc(m.host) + '" placeholder="api.example.com" autocapitalize="off" spellcheck="false"></div>' +
+          '<div class="dl-sim-field"><label class="dl-sim-label" for="dl-sim-m-path">Endpoint</label>' +
+            '<input id="dl-sim-m-path" class="dl-sim-input mono" type="text" data-bind="match.path" value="' + esc(m.path) + '" placeholder="/graphql" autocapitalize="off" spellcheck="false"></div>' +
+        '</div>' +
+        '<div class="dl-sim-field"><span class="dl-sim-label">Operation type</span>' +
+          simSeg([['*', 'Any'], ['query', 'Query'], ['mutation', 'Mutation']], type, 'sim-gql-type', '', 'Operation type') + '</div>' +
+        '<div class="dl-sim-field"><label class="dl-sim-label" for="dl-sim-m-gqlname">Operation name <span class="dl-sim-optional">Optional</span></label>' +
+          '<input id="dl-sim-m-gqlname" class="dl-sim-input mono" type="text" data-bind="match.gqlName" value="' + esc(m.gqlName || '') + '" placeholder="Any name" autocapitalize="off" spellcheck="false">' +
+          (seen.length ? '<div class="dl-gql-ops-sugg" role="group" aria-label="Operations seen on this endpoint">' + seen.map(function (g) {
+            var on = m.gqlName === g.name && type === g.type;
+            return '<button type="button" class="dl-preset-chip" aria-pressed="' + on + '" data-action="sim-gql-op" data-type="' + g.type + '" data-name="' + esc(g.name) + '"><span class="k">' + g.type.charAt(0).toUpperCase() + '</span>' + esc(g.name) + '</button>';
+          }).join('') + '</div>' : '') +
+          '<span class="dl-sim-help">Read from gql.operationType and gql.operationName when dio_graphql sent the request, otherwise from the document. Any method: GET, POST and QUERY all match. Subscriptions use WebSockets, not Dio.</span></div>';
+      h += '<button type="button" class="dl-sim-disclosure" data-action="sim-d-toggle" data-path="ui.advOpen" aria-expanded="' + u.advOpen + '">' + simChev() + '<span>Advanced</span></button>';
+      if (u.advOpen) {
+        h += '<div class="dl-sim-adv"><div class="dl-sim-field"><label class="dl-sim-label" for="dl-sim-m-client">Client name <span class="dl-sim-optional">Optional</span></label>' +
+          '<input id="dl-sim-m-client" class="dl-sim-input mono" type="text" data-bind="match.client" value="' + esc(m.client) + '" placeholder="Any client" autocapitalize="off" spellcheck="false">' +
+          '<span class="dl-sim-help">Matches DioLensInterceptor(name:)</span></div></div>';
+      }
+      return h + '</section>';
+    }
+    /* S2 · What happens: GraphQL error / partial / mock data */
+    function simGqlOutcome(d) {
+      var g = d.gql, h = '';
+      if (d.behavior === 'gqlerror') {
+        h += '<div class="dl-sim-field"><span class="dl-sim-label">Errors</span><div class="dl-gql-erows">' + g.errors.map(function (e, i) {
+          return '<div class="dl-gql-erow' + (e.enabled ? '' : ' is-off') + '">' +
+            '<div class="dl-gql-erow-head"><span class="t">Error ' + (i + 1) + '</span>' +
+              '<button type="button" class="dl-sim-check" role="checkbox" aria-checked="' + e.enabled + '" data-action="sim-row-enable" data-list="gql.errors" data-i="' + i + '" aria-label="Send this error">' + icon('check') + '</button>' +
+              '<button type="button" class="dl-row-qbtn danger" data-action="sim-row-del" data-list="gql.errors" data-i="' + i + '" aria-label="Delete error ' + (i + 1) + '">' + icon('trash') + '</button></div>' +
+            '<input class="dl-sim-input" type="text" data-bind="gql.errors.' + i + '.message" value="' + esc(e.message) + '" placeholder="Message shown to the app" aria-label="Error ' + (i + 1) + ' message">' +
+            '<div class="dl-sim-grid2">' +
+              '<input class="dl-sim-input mono" type="text" data-bind="gql.errors.' + i + '.code" value="' + esc(e.code) + '" placeholder="Code" aria-label="Error ' + (i + 1) + ' code" autocapitalize="characters" spellcheck="false">' +
+              '<input class="dl-sim-input mono" type="text" data-bind="gql.errors.' + i + '.path" value="' + esc(e.path) + '" placeholder="Path, e.g. user.orders.0" aria-label="Error ' + (i + 1) + ' path" autocapitalize="off" spellcheck="false">' +
+            '</div>' +
+            '<div class="dl-gql-codes" role="group" aria-label="Common codes">' + SIM_GQL_CODES.map(function (c) {
+              return '<button type="button" class="dl-preset-chip" aria-pressed="' + (e.code === c) + '" data-action="sim-gql-code" data-i="' + i + '" data-v="' + c + '">' + c + '</button>';
+            }).join('') + '</div>' +
+          '</div>';
+        }).join('') +
+        '<button type="button" class="dl-gql-addbtn" data-action="sim-gql-add-error">' + icon('plus') + ' Add error</button></div></div>';
+        h += '<div class="dl-sim-row"><div class="od-field od-fill"><span class="dl-sim-row-t">Return data too (partial)</span><span class="dl-sim-row-d">Data alongside the errors, like one resolver failing</span></div>' +
+          simSwitch(g.partial, 'sim-d-toggle', 'data-path="gql.partial"', 'Return data too') + '</div>';
+        if (g.partial && !(g.data.text || '').trim()) g.data.text = '{\n  \n}';
+        if (g.partial) h += '<div class="dl-sim-field"><span class="dl-sim-label">Data</span>' + simTextEditor('gql.data', false) + '</div>';
+        h += '<div class="dl-sim-field"><span class="dl-sim-label">HTTP status</span>' +
+          simSeg([[200, '200'], [400, '400'], [401, '401'], [403, '403'], [500, '500']], d.status, 'sim-gql-status', '', 'HTTP status') +
+          '<span class="dl-sim-help">' + (d.status === 200 ? 'GraphQL over HTTP: errors travel in a 200 answer' : 'Apollo-style: a ' + d.status + ' whose body is still a GraphQL error; dio_graphql reads it as one') + '</span></div>';
+      } else {
+        h += '<div class="dl-sim-field"><span class="dl-sim-label">Data</span>' + simTextEditor('gql.data', false) +
+          '<span class="dl-sim-help">Only the data object. It is sent as { "data": … } with status 200</span></div>';
+      }
+      var k = simGqlKeysFor(d), custom = k.data !== 'data' || k.errors !== 'errors' || k.errorCode !== 'code';
+      h += '<div class="dl-sim-preview"><span class="dl-sim-label">The app receives</span>' +
+        '<div class="dl-json-raw dl-gql-preview dl-sim-ltr" data-live="gql-preview">' + simLive('gql-preview') + '</div>' +
+        '<span class="dl-sim-help">' + (custom ? 'Uses this endpoint\'s key names (' + esc(k.data + ' · ' + k.errors + ' · ' + k.errorCode) + ') from gql.keyNames' : 'Key names follow the request\'s gql.keyNames; this endpoint uses the defaults') + '</span></div>';
+      return h + simHeadersBlock(d);
+    }
+
     /* S2f · Change the request */
     function simReqRow(d, key, title, inner) {
+      /* GraphQL rules change variables, not the raw body, path or query, which would break the operation */
+      if (d.kind === 'graphql' ? ['path', 'query', 'body', 'method'].indexOf(key) !== -1 : (key === 'vars' || key === 'transport')) return '';
       var open = !!d.ui.reqRows[key];
       return '<div class="dl-sim-rrow">' +
         '<button type="button" class="dl-sim-rrow-head" data-action="sim-req-row" data-v="' + key + '" aria-expanded="' + open + '">' +
@@ -3633,6 +4431,29 @@
           }) +
           simReqRow(d, 'query', 'Query parameters', function () { return simHeaderEditor('request.query', 'query'); }) +
           simReqRow(d, 'headers', 'Request headers', function () { return simHeaderEditor('request.headers', 'reqh'); }) +
+          simReqRow(d, 'vars', 'Variables', function () { if (!d.request.vars) d.request.vars = []; return simHeaderEditor('request.vars', 'vars'); }) +
+          simReqRow(d, 'transport', 'Send as', function () {
+            /* dio_graphql sends operations as POST, GET or QUERY; the rule re-encodes the operation, not just the verb.
+               "As sent" keeps each request's own method; the captured request's method is not offered again. */
+            var gm = rq.gqlMethod || '', t = d.match.gqlType, cur = s.req && s.req.gql ? s.method : '';
+            var onlyMutations = t === 'mutation' || (!t || t === '*') && s.gql && s.gql.type === 'mutation' && d.match.gqlName;
+            if (onlyMutations) {
+              if (gm) rq.gqlMethod = '';
+              return '<p class="dl-sim-note">' + icon('info') + '<span>Mutations always go as POST, so there is nothing to change here. Pick a query, or any operation type, to send it as GET or QUERY.</span></p>';
+            }
+            if (gm && gm === cur) { rq.gqlMethod = gm = ''; }
+            var opts = [['', cur ? 'As sent · ' + cur : 'As sent']].concat(['POST', 'GET', 'QUERY'].filter(function (m) { return m !== cur; }).map(function (m) { return [m, m]; }));
+            var help = {
+              '': cur ? 'Keeps ' + cur + ', the method this request was sent with' : 'Each request keeps the method it was sent with: GET, POST or QUERY',
+              POST: 'Body: { query, operationName, variables } as JSON.' + (cur ? '' : ' Requests already sent as POST are unchanged.'),
+              GET: 'No body: query, operationName and variables (JSON) move to URL parameters. Apollo-Require-Preflight: true is added, as dio_graphql does, unless the app set that header itself.' + (cur ? '' : ' Requests already sent as GET are unchanged.'),
+              QUERY: 'Same body as POST, sent with the HTTP QUERY method. The server has to accept QUERY.' + (cur ? '' : ' Requests already sent as QUERY are unchanged.')
+            }[gm];
+            return simSeg(opts, gm, 'sim-d-set', 'data-path="request.gqlMethod"', 'Send as') +
+              '<span class="dl-sim-help">' + esc(help) + '</span>' +
+              (gm && gm !== 'POST' && t !== 'query'
+                ? '<p class="dl-sim-note">' + icon('info') + '<span>Applies to queries only. Mutations and uploads still go as POST.</span></p>' : '');
+          }) +
           simReqRow(d, 'body', 'Body', function () {
             var b = rq.body;
             return '<div class="dl-sim-row"><div class="od-field od-fill"><span class="dl-sim-row-t">Replace body</span><span class="dl-sim-row-d">Send this body instead of the app\'s</span></div>' +
@@ -3650,8 +4471,17 @@
       }
       return h + '</section>';
     }
+    /* The request the previews start from: the captured one, or, without one, what the rule matches right now */
+    function simLiveSeed(d) {
+      var s = d.ui.seed, m = d.match;
+      if (s.req) return s;
+      return { req: null, gql: null, query: m.query || '', path: m.path === '*' ? '/*' : (m.path || '/'), host: m.host,
+        method: m.gqlOnly ? 'GET · POST · QUERY' : m.method === '*' ? 'Any method' : m.method };
+    }
     function simDiffHtml(d) {
-      var s = d.ui.seed, o = { method: s.method, scheme: 'https', host: s.host, path: s.path, query: simParseQuery(s.query) }, n = simSentParts(d, s);
+      var s = simLiveSeed(d);
+      var o = { method: s.method, scheme: 'https', host: s.host, path: s.path, query: simParseQuery(s.query) }, n = simSentParts(d, s);
+      var oHost = s.host ? 'https://' + s.host : 'any host ', nHost = d.request.redirect.host ? n.scheme + '://' + n.host : oHost;
       function part(a, b, side) {
         if (a === b) return esc(a);
         return side === 'o' ? '<del>' + esc(a) + '</del>' : '<ins>' + esc(b) + '</ins>';
@@ -3665,22 +4495,23 @@
         }).join('&amp;');
       }
       var hdr = simEnabledEdits(d.request.headers);
-      var oLine = part(o.method, n.method, 'o') + ' ' + part(o.scheme + '://' + o.host, n.scheme + '://' + n.host, 'o') + part(o.path, n.path, 'o') + q(o.query, n.query, 'o');
-      var nLine = part(o.method, n.method, 'n') + ' ' + part(o.scheme + '://' + o.host, n.scheme + '://' + n.host, 'n') + part(o.path, n.path, 'n') + q(n.query, o.query, 'n');
+      var oLine = (s.req ? part(o.method, n.method, 'o') : esc(o.method)) + ' ' + part(oHost, nHost, 'o') + part(o.path, n.path, 'o') + q(o.query, n.query, 'o');
+      var nLine = part(o.method, n.method, 'n') + ' ' + part(oHost, nHost, 'n') + part(o.path, n.path, 'n') + q(n.query, o.query, 'n');
       var extras = hdr.map(function (e) { return e.op === 'remove' ? '<del>' + esc(e.name) + '</del>' : '<ins>' + esc(e.name + ': ' + e.value) + '</ins>'; });
       if (d.request.body.on) extras.push('<ins>Body replaced · ' + esc(simFind(SIM_BODY_TYPES, d.request.body.type).label) + '</ins>');
       return '<div class="dl-sim-diff-row"><span class="dl-sim-diff-lbl">Original</span><code class="dl-sim-ltr">' + oLine + '</code></div>' +
         '<div class="dl-sim-diff-row"><span class="dl-sim-diff-lbl">Sent as</span><code class="dl-sim-ltr">' + nLine + '</code>' +
           (extras.length ? '<code class="dl-sim-ltr">' + extras.join('<br>') + '</code>' : '') + '</div>' +
-        (simRewriteChanges(d).length ? '' : '<p class="dl-sim-caption">No changes yet: the request goes out as the app made it.</p>');
+        (simRewriteChanges(d).length ? '' : '<p class="dl-sim-caption">No changes yet: ' + (d.ui.seed.req ? 'the request goes out as the app made it.' : 'matching requests go out as the app made them.') + '</p>');
     }
 
     /* S2 · What happens */
     function simBehaviorSection(d) {
       var h = '<section class="dl-sim-sec" aria-labelledby="dl-sim-beh-h"><h3 class="dl-sim-h" id="dl-sim-beh-h">What happens</h3>' +
-        '<div class="dl-sim-behaviors" role="radiogroup" aria-labelledby="dl-sim-beh-h">' + SIM_BEHAVIORS.map(function (b) {
+        '<div class="dl-sim-behaviors" role="radiogroup" aria-labelledby="dl-sim-beh-h">' + (d.kind === 'graphql' ? SIM_GQL_BEHAVIORS : SIM_BEHAVIORS).map(function (b) {
           return '<button type="button" class="dl-sim-beh" role="radio" aria-checked="' + (d.behavior === b.key) + '" data-action="sim-behavior" data-v="' + b.key + '">' + icon(b.icon) + '<span>' + b.label + '</span></button>';
         }).join('') + '</div>';
+      if (d.behavior === 'gqlerror' || d.behavior === 'gqldata') return h + simGqlOutcome(d) + '</section>';
       if (d.behavior === 'network') return h + '<p class="dl-sim-nostatus">' + icon('info') + '<span>No response reaches the app, so there is no status code</span></p>' + simNetworkPanel(d) + '</section>';
       if (d.behavior === 'malformed') {
         h += '<div class="dl-sim-field"><span class="dl-sim-label">Source</span>' +
@@ -3744,8 +4575,9 @@
       var d = sim.draft, list = simGet(d, path), u = d.ui, s = u.seed, madeUp = simMadeUp(d);
       var caption = kind === 'res' ? (madeUp ? 'Sent with the made-up response' : 'Changes on top of what the server sends')
         : kind === 'reqh' ? 'Changes on top of what the app sends, including headers added by its interceptors'
+        : kind === 'vars' ? 'Changes on top of the variables the app sends. Values are JSON: 42, true, "text", {"x": 1}'
         : 'Changes on top of the query the app sends';
-      var noun = kind === 'query' ? 'parameter' : 'header';
+      var noun = kind === 'query' ? 'parameter' : kind === 'vars' ? 'variable' : 'header';
       var h = '<div class="dl-sim-ed-head"><p class="dl-sim-caption">' + caption + '</p>' +
         '<button type="button" class="dl-sim-bulk" aria-pressed="' + !!u.bulk[path] + '" data-action="sim-bulk" data-v="' + path + '">Bulk edit</button></div>';
       if (u.bulk[path]) {
@@ -3762,12 +4594,16 @@
       if (kind === 'res' && !madeUp && s.req) orig = s.req.resHeaders;
       if (kind === 'reqh' && s.req) orig = s.req.reqHeaders;
       if (kind === 'query' && s.query) { orig = {}; simParseQuery(s.query).forEach(function (p) { orig[p[0]] = p[1]; }); }
+      if (kind === 'vars' && s.req && s.req.gql) {
+        var pv = (gqlPayload(s.req) || {}).variables || {};
+        orig = {}; Object.keys(pv).forEach(function (k) { orig[k] = JSON.stringify(pv[k]); });
+      }
       if (orig && Object.keys(orig).length) {
         var open = !!u.origOpen[path];
         h += '<div class="dl-sim-orig"><button type="button" class="dl-sim-disclosure" data-action="sim-orig" data-v="' + path + '" aria-expanded="' + open + '">' + simChev() +
-          '<span>' + (kind === 'query' ? 'Original' : 'Original headers') + ' <span class="dl-sim-gcount">' + Object.keys(orig).length + '</span></span></button>';
+          '<span>' + (kind === 'query' ? 'Original' : kind === 'vars' ? 'Original variables' : 'Original headers') + ' <span class="dl-sim-gcount">' + Object.keys(orig).length + '</span></span></button>';
         if (open) h += '<div class="dl-sim-orows">' + Object.keys(orig).map(function (k) {
-          var masked = kind !== 'query' && redactsIn('ui') && simIsRedactedHeader(k);
+          var masked = kind === 'reqh' && redactsIn('ui') && simIsRedactedHeader(k);
           var v = masked ? '[REDACTED]' : String(orig[k]);
           return '<div class="dl-sim-orow"><span class="od-field od-fill"><span class="dl-sim-mono dl-sim-ltr k">' + esc(k) + '</span><span class="dl-sim-mono dl-sim-ltr v od-truncate' + (masked ? ' redacted' : '') + '">' + esc(v) + '</span></span>' +
             '<button type="button" class="dl-sim-mini danger" data-action="sim-orig-remove" data-list="' + path + '" data-name="' + esc(k) + '">Remove</button>' +
@@ -3778,8 +4614,8 @@
       return h;
     }
     function simEditRow(path, kind, e, i) {
-      var noun = kind === 'query' ? 'parameter' : 'header';
-      var masked = kind !== 'query' && redactsIn('ui') && simIsRedactedHeader(e.name) && e.value && e.value !== '[REDACTED]';
+      var noun = kind === 'query' ? 'parameter' : kind === 'vars' ? 'variable' : 'header';
+      var masked = kind !== 'query' && kind !== 'vars' && redactsIn('ui') && simIsRedactedHeader(e.name) && e.value && e.value !== '[REDACTED]';
       var opCls = { set: 'op-set', add: 'op-add', remove: 'op-remove' }[e.op];
       var opLabel = { set: 'Set', add: 'Add', remove: 'Remove' }[e.op];
       return '<div class="dl-sim-erow' + (e.enabled ? '' : ' is-off') + (e.op === 'remove' ? ' is-remove' : '') + '">' +
@@ -3787,7 +4623,7 @@
           '<button type="button" class="dl-row-qbtn danger" data-action="sim-row-del" data-list="' + path + '" data-i="' + i + '" aria-label="Delete ' + noun + ' ' + esc(e.name) + '">' + icon('trash') + '</button>' +
           '<button type="button" class="dl-sim-check" role="checkbox" aria-checked="' + e.enabled + '" data-action="sim-row-enable" data-list="' + path + '" data-i="' + i + '" aria-label="Apply this ' + noun + '">' + icon('check') + '</button>' +
           '<button type="button" class="dl-sim-op ' + opCls + '" data-action="sim-row-op" data-list="' + path + '" data-i="' + i + '" aria-label="Operation ' + opLabel + '. Tap to change">' + opLabel + '</button>' +
-          '<input class="dl-sim-input mono dl-sim-name" type="text" data-bind="' + path + '.' + i + '.name"' + (kind !== 'query' ? ' data-ac="' + kind + '"' : '') + ' value="' + esc(e.name) + '" placeholder="Name" aria-label="' + noun + ' name" autocapitalize="off" spellcheck="false" autocomplete="off">' +
+          '<input class="dl-sim-input mono dl-sim-name" type="text" data-bind="' + path + '.' + i + '.name"' + (kind !== 'query' && kind !== 'vars' ? ' data-ac="' + kind + '"' : '') + ' value="' + esc(e.name) + '" placeholder="Name" aria-label="' + noun + ' name" autocapitalize="off" spellcheck="false" autocomplete="off">' +
         '</div>' +
         (e.op !== 'remove' ? '<div class="dl-sim-erow-val">' +
           '<input class="dl-sim-input mono" type="' + (masked ? 'password' : 'text') + '" data-bind="' + path + '.' + i + '.value" value="' + esc(e.value) + '" placeholder="Value" aria-label="' + esc(e.name || noun) + ' value" autocapitalize="off" spellcheck="false" autocomplete="off">' +
@@ -4104,10 +4940,15 @@
       switch (parts[0]) {
         case 'title': return esc(d.ui.isNew ? 'Simulate' : (d.name || simDefaultName(d)));
         case 'presets':
-          return [['request', 'This request'], ['endpoint', 'This endpoint'], ['path', 'This path, any method'], ['host', 'Whole host']].map(function (p) {
+          var gseed = d.kind === 'graphql' && d.ui.seed.gql;
+          var presets = gseed
+            ? [['operation', 'This operation'], ['optype', 'Any ' + gseed.type + ' on this endpoint'], ['endpoint', 'Every operation on this endpoint']]
+            : [['request', 'This request'], ['endpoint', 'This endpoint'], ['path', 'This path, any method'], ['host', 'Whole host']];
+          var defKey = gseed ? 'operation' : 'endpoint';
+          return presets.map(function (p) {
             var on = d.match.preset === p[0];
             return '<button type="button" class="dl-sim-opt" role="radio" aria-checked="' + on + '" data-action="sim-preset" data-v="' + p[0] + '">' +
-              '<span class="dl-sim-radio" aria-hidden="true"></span><span class="od-field od-fill"><span class="dl-sim-opt-title">' + p[1] + (p[0] === 'endpoint' ? ' <span class="dl-sim-optional">Default</span>' : '') + '</span>' +
+              '<span class="dl-sim-radio" aria-hidden="true"></span><span class="od-field od-fill"><span class="dl-sim-opt-title">' + p[1] + (p[0] === defKey ? ' <span class="dl-sim-optional">Default</span>' : '') + '</span>' +
               '<span class="dl-sim-mono dl-sim-ltr od-truncate">' + esc(simMatchText(simPresetMatch(d, p[0]))) + '</span></span></button>';
           }).join('');
         case 'conflict':
@@ -4123,8 +4964,16 @@
           if (parts[1] === 'query' || parts[1] === 'headers') { var k = simEnabledEdits(rq[parts[1]]).length; return k ? k + (k === 1 ? ' change' : ' changes') : ''; }
           if (parts[1] === 'body') return rq.body.on ? 'Replace · ' + simFind(SIM_BODY_TYPES, rq.body.type).label : '';
           if (parts[1] === 'method') return rq.method ? esc(d.ui.seed.method + ' → ' + rq.method) : '';
+          if (parts[1] === 'transport') {
+            if (!rq.gqlMethod) return '';
+            var cur = d.ui.seed.req && d.ui.seed.req.gql ? d.ui.seed.method : '';
+            if (rq.gqlMethod !== 'POST' && d.ui.seed.gql && d.ui.seed.gql.type === 'mutation') return esc('Queries → ' + rq.gqlMethod);
+            return esc(cur ? cur + ' → ' + rq.gqlMethod : 'As ' + rq.gqlMethod);
+          }
+          if (parts[1] === 'vars') { var kv = simEnabledEdits(rq.vars || []).length; return kv ? kv + (kv === 1 ? ' change' : ' changes') : ''; }
           return '';
-        case 'redirect-preview': return esc(simUrl(simSentParts(d, d.ui.seed)));
+        case 'redirect-preview': return esc(simUrl(simSentParts(d, simLiveSeed(d))));
+        case 'gql-preview': return esc(JSON.stringify(simGqlBody(d), null, 2));
         case 'diff': return simDiffHtml(d);
         case 'status-reason':
           if (d.ui.customOpen) {
@@ -4170,6 +5019,8 @@
       else if (b === 'error') { if (d.status === 'real' || d.status < 400) { d.status = 500; d.ui.customOpen = false; } if (['none', 'json', 'text', 'html'].indexOf(d.body.type) === -1) d.body.type = 'none'; }
       else if (b === 'mock') { if (d.status === 'real') d.status = 200; if (d.body.type === 'none') d.body.type = 'json'; }
       else if (b === 'malformed') { if (d.status === 'real' && d.malformed.source === 'madeup') d.status = 200; }
+      else if (b === 'gqldata') { d.status = 200; if (!d.gql.data.text) d.gql.data.text = '{\n  \n}'; }
+      else if (b === 'gqlerror') { if ([200, 400, 401, 403, 500].indexOf(d.status) === -1) d.status = 200; if (!d.gql.errors.length) d.gql.errors.push(GE('Simulated error', 'INTERNAL_SERVER_ERROR', '')); }
     }
     function simTemplate(d, slot, type) {
       var st = typeof d.status === 'number' ? d.status : 200, reason = simReason(st);
@@ -4276,8 +5127,17 @@
     function simNewFromRequest(req) {
       simSeq += 1;
       var r = simRule({ id: 'rule-' + simSeq, name: '', createdAt: 100 + simSeq, sourceRequestId: req.id, behavior: 'error', status: 500 });
-      r.match = { preset: 'endpoint', method: req.method, host: req.host, path: req.path, query: '', ids: false, client: '' };
+      r.match = { preset: 'endpoint', method: req.method, host: req.host, path: req.path, query: '', ids: false, client: '', gqlType: '*', gqlName: '' };
       r.name = req.method + ' ' + req.path;
+      if (req.gql) {
+        /* A GraphQL request starts as a GraphQL rule on "This operation", answering with a GraphQL error on 200 */
+        r.kind = 'graphql';
+        Object.assign(r.match, { preset: 'operation', method: '*', gqlOnly: true, gqlType: req.gql.type, gqlName: req.gql.name || '' });
+        r.name = '';
+        r.behavior = 'gqlerror'; r.status = 200;
+        var root = (/\{\s*([A-Za-z_]\w*)/.exec((gqlPayload(req) || {}).document || '') || [])[1] || '';
+        r.gql = { data: { type: 'json', text: '' }, errors: [ GE('Simulated error', 'INTERNAL_SERVER_ERROR', root) ], partial: false };
+      }
       return r;
     }
     function simNewEmpty() {
@@ -4400,6 +5260,12 @@
           var ap = btn.dataset.bindpath.replace(/\.name$/, ''), ae = simGet(d, ap);
           ae.name = btn.dataset.name; if (!ae.value) ae.value = btn.dataset.value;
           rerender(); refocus('[data-bind="' + ap + '.value"]'); break;
+        case 'sim-kind': simKindChange(d, btn.dataset.v); rerender(); refocus('[data-action="sim-kind"][data-v="' + btn.dataset.v + '"]'); break;
+        case 'sim-gql-type': d.match.gqlType = btn.dataset.v; d.match.preset = 'custom'; rerender(); refocus('[data-action="sim-gql-type"][data-v="' + btn.dataset.v + '"]'); break;
+        case 'sim-gql-op': d.match.gqlType = btn.dataset.type; d.match.gqlName = btn.dataset.name; d.match.preset = 'custom'; rerender(); refocus('[data-action="sim-gql-op"][data-name="' + btn.dataset.name + '"]'); break;
+        case 'sim-gql-code': d.gql.errors[+btn.dataset.i].code = btn.dataset.v; rerender(); refocus('[data-action="sim-gql-code"][data-i="' + btn.dataset.i + '"][data-v="' + btn.dataset.v + '"]'); break;
+        case 'sim-gql-add-error': d.gql.errors.push(GE('', '', '')); rerender(); refocus('[data-bind="gql.errors.' + (d.gql.errors.length - 1) + '.message"]'); break;
+        case 'sim-gql-status': d.status = +btn.dataset.v; rerender(); refocus('[data-action="sim-gql-status"][data-v="' + btn.dataset.v + '"]'); break;
         case 'sim-format':
           var fb = simGet(d, btn.dataset.slot);
           try { fb.text = JSON.stringify(JSON.parse(fb.text), null, 2); rerender(); toast('Formatted'); }
@@ -4529,7 +5395,7 @@
       var path = t.dataset.bind, v = t.value;
       if (t.dataset.type === 'num') { v = parseFloat(v); if (isNaN(v)) return; v = Math.max(0, Math.min(path === 'apply.pct' ? 100 : 30, v)); }
       simSet(d, path, v);
-      if (/^match\.(host|path)$/.test(path)) d.match.preset = 'custom';
+      if (/^match\.(host|path|gqlName)$/.test(path)) d.match.preset = 'custom';
       if (path === 'delay.min' && d.delay.max < v) d.delay.max = v;
       if (path === 'delay.max' && d.delay.min > v) d.delay.min = v;
       Array.prototype.forEach.call(simDialog.querySelectorAll('[data-bind^="delay."], [data-bind="apply.pct"]'), function (el) {
@@ -4546,7 +5412,7 @@
       if (t.id === 'dl-sim-custom') { simCustomInput(t.value, true); return; }
       if (t.tagName !== 'SELECT' || !t.dataset.bind) return;
       simSet(sim.draft, t.dataset.bind, t.value);
-      if (t.dataset.bind === 'match.method') sim.draft.match.preset = 'custom';
+      if (t.dataset.bind === 'match.method' || t.dataset.bind === 'match.gqlType') sim.draft.match.preset = 'custom';
       if (/\.type$/.test(t.dataset.bind)) simBodyTypeChanged(t.dataset.bind.replace(/\.type$/, ''));
       simRenderEditor();
       var again = simDialog.querySelector('select[data-bind="' + t.dataset.bind + '"]'); if (again) again.focus();
@@ -5120,6 +5986,8 @@
           state.view = 'host'; state.popover = null; render(); break;
         case 'simulate-request':
           simulateRequest(); break;
+        case 'simulate-gql-request':
+          simulateGqlRequest(); break;
         case 'open-detail-from-notif':
           dismissNotification();
           state.view = 'detail'; state.activeId = btn.dataset.id; state.tab = 'overview'; state.popover = null;
@@ -5144,12 +6012,20 @@
           state.tab = btn.dataset.tab; render(); break;
         case 'set-filter':
           state.filter = btn.dataset.filter; render(); break;
+        case 'set-kind':
+          state.kindFilter = btn.dataset.kind;
+          if (state.kindFilter === 'http') { if (state.filter === 'gqlerr') state.filter = 'all'; state.gqlFilter.clear(); }
+          render(); break;
         case 'toggle-method':
           var m = btn.dataset.method;
           state.methodFilter.has(m) ? state.methodFilter.delete(m) : state.methodFilter.add(m);
           render(); break;
+        case 'toggle-gql-type':
+          var gt = btn.dataset.type;
+          state.gqlFilter.has(gt) ? state.gqlFilter.delete(gt) : state.gqlFilter.add(gt);
+          render(); break;
         case 'clear-method-filter':
-          state.methodFilter.clear(); state.popover = null; render(); break;
+          state.methodFilter.clear(); state.gqlFilter.clear(); state.popover = null; render(); break;
         case 'open-search':
           state.searchOpen = true; render();
           var si = app.querySelector('[data-role="search-input"]'); if (si) si.focus();
@@ -5243,7 +6119,7 @@
           var key = btn.dataset.key; state.settings[key] = !state.settings[key];
           renderSettings();
           if (key === 'notification' && !state.settings.notification) dismissNotification();
-          if (key === 'bubble') render();
+          if (key === 'bubble' || key === 'gqlErrorsFail') render();
           break;
         case 'export':
           toast('Exported session as ' + btn.dataset.format); state.popover = null; render(); break;
@@ -5257,14 +6133,6 @@
           var size = parseFloat(e.target.value);
           e.target.classList.toggle('invalid', !(size > 0));
           if (size > 0) state.settings.maxBodySize = size;
-          return;
-        }
-        if (e.target.matches('[data-action="set-redact-list"]')) {
-          var t = e.target.dataset.type;
-          var list = e.target.value.split(',').map(function(s){return s.trim().toLowerCase();}).filter(function(s){return s;});
-          if (t === 'headers') state.settings.redactHeadersList = list;
-          else if (t === 'query') state.settings.redactQueryList = list;
-          render();
           return;
         }
         if (e.target.matches('[data-role="search-input"]')) {
@@ -5301,6 +6169,15 @@
 
     document.addEventListener('input', function (e) {
       if (e.target.id === 'dl-max-stored-input') updateMaxStoredDraft(e.target.value);
+      /* The settings sheet sits outside #dl-app, so its redaction lists are handled here */
+      if (e.target.matches('[data-action="set-redact-list"]')) {
+        var t = e.target.dataset.type;
+        var list = e.target.value.split(',').map(function (v) { return v.trim().toLowerCase(); }).filter(function (v) { return v; });
+        if (t === 'headers') state.settings.redactHeadersList = list;
+        else if (t === 'query') state.settings.redactQueryList = list;
+        else if (t === 'vars') state.settings.redactVarsList = list;
+        render();
+      }
     });
     document.addEventListener('keydown', function (e) {
       if (e.target.id === 'dl-max-stored-input' && e.key === 'Enter') { e.preventDefault(); commitMaxStoredFromDraft(); }

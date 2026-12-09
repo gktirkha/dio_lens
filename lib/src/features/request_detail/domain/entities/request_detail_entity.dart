@@ -5,6 +5,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/enums/request_state.dart';
 import '../../../../core/enums/request_status_class.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
+import '../../../graphql/domain/entities/graphql_result.dart';
 import '../../../simulation/domain/entities/request_simulation_entity.dart';
 
 part 'request_detail_entity.freezed.dart';
@@ -78,6 +80,10 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
     /// Why the request failed without a response; null otherwise.
     @JsonKey(name: 'error_type') DioExceptionType? errorType,
 
+    /// The retry number that replaced this attempt, when an interceptor
+    /// before Dio Lens answered it with a retry; null otherwise.
+    @JsonKey(name: 'retried_as') int? retriedAs,
+
     /// Error message of a failed request.
     @JsonKey(name: 'error_message') String? errorMessage,
 
@@ -98,6 +104,9 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
 
     /// The simulation rule that faked this request; null for real requests.
     @JsonKey(name: 'simulation') RequestSimulationEntity? simulation,
+
+    /// What Dio Lens knows about a GraphQL request; null for other requests.
+    @JsonKey(name: 'graphql') GraphQLInfoEntity? graphql,
   }) = _RequestDetailEntity;
 
   /// Reads a request stored by `toJson`.
@@ -106,6 +115,10 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
 
   /// Host of [uri].
   String get host => uri.host;
+
+  /// Short name of why the request failed: `retried` or the Dio exception
+  /// type; null when unknown.
+  String? get errorLabel => retriedAs != null ? 'retried' : errorType?.name;
 
   /// Path of [uri]; `/` when empty.
   String get path => uri.path.isEmpty ? '/' : uri.path;
@@ -127,17 +140,58 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
   RequestStatusClass get statusClass =>
       RequestStatusClass.resolve(state, statusCode);
 
+  /// The GraphQL response, read with the endpoint's key names; null for other
+  /// requests, before a response arrives, and when the body was cut at the
+  /// size limit.
+  GraphQLResult? get graphqlResult {
+    final info = graphql;
+    if (info == null || state != RequestState.completed) return null;
+    return GraphQLResult.read(
+      responseBody,
+      keys: info.keys,
+      method: method,
+      fromDioGraphql: info.source == GraphQLSource.dioGraphql,
+    );
+  }
+
+  /// Whether the GraphQL answer counts as failed; see
+  /// `RequestListItemEntity.graphqlFailed`.
+  bool graphqlFailed({bool errorsAreFailures = true}) =>
+      switch (graphqlResult?.status) {
+        GraphQLStatus.invalid => true,
+        GraphQLStatus.error || GraphQLStatus.partial => errorsAreFailures,
+        _ => false,
+      };
+
   /// Equivalent `curl` command, one option per line.
   String get curl {
-    final parts = <String>["curl -X $method '$uri'"];
-    requestHeaders.forEach((k, v) => parts.add("-H '$k: $v'"));
     final body = requestBody;
-    if (body != null) {
-      final isForm =
-          (requestContentType ?? '').toLowerCase().contains(
-            'x-www-form-urlencoded',
-          ) &&
-          body is Map;
+    final type = (requestContentType ?? '').toLowerCase();
+    final multipart = type.startsWith('multipart/') && body is Map;
+    // `-X HEAD` makes curl wait for a body that never comes; `-I` does not.
+    final verb = method.toUpperCase() == 'HEAD' && body == null
+        ? '-I'
+        : '-X $method';
+    final parts = <String>['curl $verb ${_shell('$uri')}'];
+    requestHeaders.forEach((k, v) {
+      // curl writes its own multipart Content-Type, with a new boundary.
+      if (multipart && k.toLowerCase() == 'content-type') return;
+      parts.add('-H ${_shell('$k: $v')}');
+    });
+    if (multipart) {
+      for (final e in body.entries) {
+        // Files are captured as `name (n bytes)`; curl reads them by name.
+        final file = hasFileUpload
+            ? _fileSummary.firstMatch('${e.value}')
+            : null;
+        parts.add(
+          file == null
+              ? '-F ${_shell('${e.key}=${e.value}')}'
+              : '-F ${_shell('${e.key}=@${file.group(1)}')}',
+        );
+      }
+    } else if (body != null) {
+      final isForm = type.contains('x-www-form-urlencoded') && body is Map;
       final encoded = isForm
           ? body.entries
                 .map(
@@ -149,10 +203,15 @@ abstract class RequestDetailEntity with _$RequestDetailEntity {
           : body is String
           ? body
           : jsonEncode(body);
-      parts.add("-d '$encoded'");
+      parts.add('-d ${_shell(encoded)}');
     }
     return parts.join(' \\\n  ');
   }
+
+  static final _fileSummary = RegExp(r'^(.*) \(\d+ bytes\)$');
+
+  /// [text] in single quotes for a POSIX shell, its own quotes escaped.
+  static String _shell(String text) => "'${text.replaceAll("'", r"'\''")}'";
 
   static ({String key, String value}) _decodePair(String pair) {
     final i = pair.indexOf('=');

@@ -13,6 +13,7 @@ import '../../domain/utils/simulation_labels.dart';
 import '../widgets/simulation_widgets.dart';
 import 'simulation_editor_sheet.dart';
 import 'simulation_transfer_sheets.dart';
+import '../../../../core/utils/http_methods.dart';
 
 /// Filter chips of the Simulations tab.
 enum SimulationRuleFilter {
@@ -873,15 +874,9 @@ class SimulationRuleTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
     final method = rule.match.method;
-    final dot = switch (method) {
-      'GET' => theme.methodGet,
-      'POST' => theme.methodPost,
-      'PUT' => theme.methodPut,
-      'PATCH' => theme.methodPatch,
-      'DELETE' => theme.methodDelete,
-      'QUERY' => theme.methodQuery,
-      _ => theme.textFaint,
-    };
+    final dot = method == DioLensSimulationMatch.anyMethod
+        ? theme.textFaint
+        : methodColors(theme, method).$1;
     final selecting = selected != null;
     final attention = [
       if (rule.redactedValues case final n when n > 0)

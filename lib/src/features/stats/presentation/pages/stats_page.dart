@@ -10,6 +10,7 @@ import '../../domain/entities/request_stats_entity.dart';
 import '../controllers/stats_controller.dart';
 import '../models/stats_ranking.dart';
 import 'stats_ranking_page.dart';
+import '../widgets/graphql_operation_list.dart';
 import '../widgets/ranked_list.dart';
 import '../widgets/stat_card.dart';
 import '../widgets/stats_header.dart';
@@ -88,8 +89,25 @@ class StatsPage extends StatelessWidget {
                         ? const _EmptyStats()
                         : _StatsBody(
                             stats: stats,
-                            onOpenRanking: (ranking) =>
-                                _openRanking(context, ranking),
+                            onOpenRanking: (ranking) => _openList(
+                              context,
+                              ranking.title,
+                              (stats) => switch (ranking.items(stats)) {
+                                final items when items.isNotEmpty => RankedList(
+                                  items: items,
+                                ),
+                                _ => null,
+                              },
+                            ),
+                            onOpenOperations: () => _openList(
+                              context,
+                              graphqlOperationsTitle,
+                              (stats) => stats.graphqlOperations.isEmpty
+                                  ? null
+                                  : GraphQLOperationList(
+                                      operations: stats.graphqlOperations,
+                                    ),
+                            ),
                           ),
                   );
                 },
@@ -101,20 +119,35 @@ class StatsPage extends StatelessWidget {
     );
   }
 
-  void _openRanking(BuildContext context, StatsRanking ranking) {
+  /// Title of the GraphQL operations panel.
+  static const String graphqlOperationsTitle = 'GraphQL operations';
+
+  void _openList(
+    BuildContext context,
+    String title,
+    Widget? Function(RequestStatsEntity stats) content,
+  ) {
     pushDioLensPage<void>(
       context,
-      builder: (_) =>
-          StatsRankingPage(controller: controller, ranking: ranking),
+      builder: (_) => StatsRankingPage(
+        controller: controller,
+        title: title,
+        content: content,
+      ),
     );
   }
 }
 
 class _StatsBody extends StatelessWidget {
-  const _StatsBody({required this.stats, required this.onOpenRanking});
+  const _StatsBody({
+    required this.stats,
+    required this.onOpenRanking,
+    required this.onOpenOperations,
+  });
 
   final RequestStatsEntity stats;
   final ValueChanged<StatsRanking> onOpenRanking;
+  final VoidCallback onOpenOperations;
 
   @override
   Widget build(BuildContext context) {
@@ -162,6 +195,18 @@ class _StatsBody extends StatelessWidget {
             total: stats.totalRequests,
           ),
         ),
+        if (stats.graphqlOperations.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          StatsPanel(
+            title: StatsPage.graphqlOperationsTitle,
+            onTap: onOpenOperations,
+            child: GraphQLOperationList(
+              operations: stats.graphqlOperations
+                  .take(StatsRanking.previewCount)
+                  .toList(),
+            ),
+          ),
+        ],
         for (final ranking in StatsRanking.values)
           if (ranking.items(stats) case final items when items.isNotEmpty) ...[
             const SizedBox(height: 16),

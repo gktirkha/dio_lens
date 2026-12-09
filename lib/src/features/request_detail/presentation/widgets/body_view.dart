@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/utils/clipboard_utils.dart';
+import '../../../../core/widgets/keep_alive.dart';
 import '../../../../theme/dio_lens_theme.dart';
 import 'json_tree_view.dart';
 import 'key_value_box.dart';
@@ -16,16 +17,37 @@ class BodyView extends StatelessWidget {
     required this.body,
     required this.contentType,
     required this.emptyLabel,
+    this._copyBody,
   });
 
   /// Decoded body: map, list, string or null.
   final Object? body;
+
+  final Object? _copyBody;
+
+  /// What Copy copies: [body] unless a differently masked copy was given.
+  Object? get copyBody => _copyBody ?? body;
 
   /// MIME type of the body.
   final String? contentType;
 
   /// Shown when [body] is null, e.g. "No request body."
   final String emptyLabel;
+
+  /// [value] as indented JSON for reading: a line break inside a string, such
+  /// as in a GraphQL query, starts a new line instead of showing as `\n`.
+  /// Not always valid JSON; Copy copies the encoded form.
+  static String readableJson(Object? value) =>
+      const JsonEncoder.withIndent('  ')
+          .convert(value)
+          .replaceAllMapped(
+            _escape,
+            (m) => m[1] == null || m[1] == 'n' ? '\n' : m[0]!,
+          );
+
+  /// A `\r\n` or `\n` escape in encoded JSON, or any other escape, matched
+  /// whole so an escaped backslash before `n` (`\\n`) stays as it is.
+  static final _escape = RegExp(r'\\r\\n|\\(.)');
 
   @override
   Widget build(BuildContext context) {
@@ -43,15 +65,21 @@ class BodyView extends StatelessWidget {
         type.contains('x-www-form-urlencoded') ||
         type.contains('multipart/form-data');
     if (isForm && body is Map) {
+      final copy = copyBody;
       final entries = [
-        for (final e in body.entries) KeyValueEntry('${e.key}', '${e.value}'),
+        for (final e in body.entries)
+          KeyValueEntry(
+            '${e.key}',
+            '${e.value}',
+            copyText: copy is Map ? '${copy[e.key]}' : null,
+          ),
       ];
       return KeyValueBox(title: 'Form data', entries: entries);
     }
     if (type.startsWith('text/') || body is String) {
-      final text = body is String
-          ? body
-          : const JsonEncoder.withIndent('  ').convert(body);
+      String asText(Object? b) =>
+          b is String ? b : const JsonEncoder.withIndent('  ').convert(b);
+      final text = asText(body);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -65,42 +93,51 @@ class BodyView extends StatelessWidget {
                 color: theme.textFaint,
               ),
             ),
-            copyText: text,
+            copyText: asText(copyBody),
           ),
           const SizedBox(height: 10),
           _RawBox(text: text),
         ],
       );
     }
-    return _JsonBody(body: body);
+    return _JsonBody(body: body, copyBody: copyBody);
   }
 }
 
 class _JsonBody extends StatefulWidget {
-  const _JsonBody({required this.body});
+  const _JsonBody({required this.body, required this.copyBody});
 
   final Object body;
+  final Object? copyBody;
 
   @override
   State<_JsonBody> createState() => _JsonBodyState();
 }
 
-class _JsonBodyState extends State<_JsonBody> {
+class _JsonBodyState extends State<_JsonBody>
+    with AutomaticKeepAliveClientMixin, KeepAliveOnceChanged {
   bool _pretty = true;
-  late final String _raw = const JsonEncoder.withIndent('  ')
-      .convert(widget.body);
+  String get _raw => BodyView.readableJson(widget.body);
+
+  String get _copyRaw =>
+      const JsonEncoder.withIndent('  ').convert(widget.copyBody);
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Toolbar(
           leading: _PrettyRawToggle(
             pretty: _pretty,
-            onChanged: (pretty) => setState(() => _pretty = pretty),
+            onChanged: (pretty) {
+              markChanged();
+              setState(() => _pretty = pretty);
+            },
           ),
-          copyText: _raw,
+          copyText: _copyRaw,
+          readableCopyText: BodyView.readableJson(widget.copyBody),
         ),
         const SizedBox(height: 10),
         _pretty ? JsonTreeView(value: widget.body) : _RawBox(text: _raw),
@@ -110,38 +147,49 @@ class _JsonBodyState extends State<_JsonBody> {
 }
 
 class _Toolbar extends StatelessWidget {
-  const _Toolbar({required this.leading, required this.copyText});
+  const _Toolbar({
+    required this.leading,
+    required this.copyText,
+    this.readableCopyText,
+  });
 
   final Widget leading;
+
+  /// What a tap on Copy copies.
   final String copyText;
+
+  /// What a long press on Copy copies: the body with line breaks inside
+  /// strings shown as new lines. Ignored when it is the same as [copyText].
+  final String? readableCopyText;
 
   @override
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
-    return Row(
-      children: [
-        leading,
-        const Spacer(),
-        OutlinedButton.icon(
-          onPressed: () => copyToClipboard(context, copyText, label: 'Body'),
-          icon: const Icon(Icons.content_copy_rounded, size: 13),
-          label: const Text('Copy'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: theme.textMuted,
-            backgroundColor: theme.surface2,
-            side: BorderSide(color: theme.border),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
+    final readable = readableCopyText;
+    final copy = OutlinedButton.icon(
+      onPressed: () => copyToClipboard(context, copyText, label: 'Body'),
+      onLongPress: readable == null || readable == copyText
+          ? null
+          : () => copyToClipboard(
+              context,
+              readable,
+              label: 'Body with line breaks',
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            minimumSize: const Size(0, 28),
-            visualDensity: VisualDensity.compact,
-            textStyle: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
+      icon: const Icon(Icons.content_copy_rounded, size: 13),
+      label: const Text('Copy'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: theme.textMuted,
+        backgroundColor: theme.surface2,
+        side: BorderSide(color: theme.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimumSize: const Size(0, 28),
+        visualDensity: VisualDensity.compact,
+        textStyle: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
+      ),
     );
+    return Row(children: [leading, const Spacer(), copy]);
   }
 }
 

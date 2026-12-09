@@ -55,7 +55,15 @@ void main() {
           ),
         ),
       );
-      expect(find.text(expected, findRichText: true), findsOneWidget);
+      // Stats keep non-breaking spaces inside them; compare as plain text.
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is RichText &&
+              w.text.toPlainText().replaceAll('\u00A0', ' ') == expected,
+        ),
+        findsOneWidget,
+      );
     });
   }
 

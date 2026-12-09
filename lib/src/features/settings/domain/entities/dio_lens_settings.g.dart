@@ -54,6 +54,11 @@ _DioLensSettings _$DioLensSettingsFromJson(Map<String, dynamic> json) =>
               ?.map((e) => e as String)
               .toList() ??
           DioLensSettings.defaultRedactedQueryParams,
+      redactedVariables:
+          (json['redacted_variables'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          DioLensSettings.defaultRedactedVariables,
       suggestedResponseHeaders:
           (json['suggested_response_headers'] as List<dynamic>?)
               ?.map((e) => e as String)
@@ -66,7 +71,9 @@ _DioLensSettings _$DioLensSettingsFromJson(Map<String, dynamic> json) =>
           DioLensSettings.defaultSuggestedRequestHeaders,
       themeMode:
           $enumDecodeNullable(_$ThemeModeEnumMap, json['theme_mode']) ??
-          ThemeMode.dark,
+          ThemeMode.system,
+      graphqlErrorsAreFailures:
+          json['graphql_errors_are_failures'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$DioLensSettingsToJson(
@@ -89,9 +96,11 @@ Map<String, dynamic> _$DioLensSettingsToJson(
       .toList(),
   'redacted_headers': instance.redactedHeaders,
   'redacted_query_params': instance.redactedQueryParams,
+  'redacted_variables': instance.redactedVariables,
   'suggested_response_headers': instance.suggestedResponseHeaders,
   'suggested_request_headers': instance.suggestedRequestHeaders,
   'theme_mode': _$ThemeModeEnumMap[instance.themeMode]!,
+  'graphql_errors_are_failures': instance.graphqlErrorsAreFailures,
 };
 
 const _$DioLensRetentionEnumMap = {

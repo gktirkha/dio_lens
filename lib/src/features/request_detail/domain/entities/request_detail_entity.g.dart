@@ -39,6 +39,7 @@ _RequestDetailEntity _$RequestDetailEntityFromJson(Map<String, dynamic> json) =>
         _$DioExceptionTypeEnumMap,
         json['error_type'],
       ),
+      retriedAs: (json['retried_as'] as num?)?.toInt(),
       errorMessage: json['error_message'] as String?,
       stackTrace: json['stack_trace'] as String?,
       clientName: json['client_name'] as String?,
@@ -49,6 +50,9 @@ _RequestDetailEntity _$RequestDetailEntityFromJson(Map<String, dynamic> json) =>
           : RequestSimulationEntity.fromJson(
               json['simulation'] as Map<String, dynamic>,
             ),
+      graphql: json['graphql'] == null
+          ? null
+          : GraphQLInfoEntity.fromJson(json['graphql'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$RequestDetailEntityToJson(
@@ -72,12 +76,14 @@ Map<String, dynamic> _$RequestDetailEntityToJson(
   'request_body': instance.requestBody,
   'response_body': instance.responseBody,
   'error_type': _$DioExceptionTypeEnumMap[instance.errorType],
+  'retried_as': instance.retriedAs,
   'error_message': instance.errorMessage,
   'stack_trace': instance.stackTrace,
   'client_name': instance.clientName,
   'has_file_upload': instance.hasFileUpload,
   'request_body_incomplete': instance.requestBodyIncomplete,
   'simulation': instance.simulation?.toJson(),
+  'graphql': instance.graphql?.toJson(),
 };
 
 const _$RequestStateEnumMap = {

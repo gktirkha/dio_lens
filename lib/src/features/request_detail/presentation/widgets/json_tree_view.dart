@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/keep_alive.dart';
 import '../../../../theme/dio_lens_theme.dart';
 
 /// Collapsible, syntax-colored view of a decoded JSON value.
@@ -14,7 +15,8 @@ class JsonTreeView extends StatefulWidget {
   State<JsonTreeView> createState() => _JsonTreeViewState();
 }
 
-class _JsonTreeViewState extends State<JsonTreeView> {
+class _JsonTreeViewState extends State<JsonTreeView>
+    with AutomaticKeepAliveClientMixin, KeepAliveOnceChanged {
   late final Set<String> _open = {
     r'$',
     if (widget.value case final Map<Object?, Object?> map)
@@ -23,12 +25,16 @@ class _JsonTreeViewState extends State<JsonTreeView> {
       for (var i = 0; i < list.length; i++) '\$[$i]',
   };
 
-  void _toggle(String path) => setState(() {
-    if (!_open.remove(path)) _open.add(path);
-  });
+  void _toggle(String path) {
+    markChanged();
+    setState(() {
+      if (!_open.remove(path)) _open.add(path);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = DioLensTheme.of(context);
     return Container(
       width: double.infinity,

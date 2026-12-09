@@ -97,4 +97,129 @@ void main() {
       expect(logs.contains('[REDACTED]'), masked, reason: '$targets');
     }
   });
+
+  group('GraphQL', () {
+    const document = '''query Users(\$first: Int) {
+              users(first: \$first) {
+                id
+              }
+            }''';
+
+    List<String> log({Object? data, Map<String, dynamic> extra = const {}}) {
+      final lines = <String>[];
+      final logger = DioLensConsoleLogger(
+        logPrint: (Object line) => lines.add(line.toString()),
+      );
+      final options = RequestOptions(
+        path: '/graphql',
+        baseUrl: 'https://api.example.com',
+        method: 'POST',
+        data: {
+          'query': document,
+          'operationName': 'Users',
+          'variables': {'first': 15, 'password': 'secret'},
+        },
+        extra: extra,
+      );
+      const settings = DioLensSettings(
+        redactionTargets: {DioLensRedactionTarget.console},
+      );
+      logger.logRequest(options, settings);
+      logger.logResponse(
+        Response<dynamic>(
+          requestOptions: options,
+          statusCode: 200,
+          data:
+              data ??
+              {
+                'data': {
+                  'users': [
+                    {
+                      'id': 'u1',
+                      'page': {'next': true, 'cursor': 'u1'},
+                    },
+                  ],
+                },
+              },
+        ),
+        settings,
+      );
+      return lines;
+    }
+
+    test('prints the operation, variables and document inside the box', () {
+      final lines = log(
+        extra: {
+          'gql.operationName': 'Users',
+          'gql.operationType': 'query',
+          'gql.retries': 1,
+          'gql.keys': Object(),
+          'api': 'demo',
+        },
+      );
+      final logs = lines.join('\n');
+      expect(logs, contains('[REQUEST] ║ POST ║ query Users ║ retry #1'));
+      expect(logs, contains('[RESPONSE] ║ POST ║ query Users ║ Status: 200'));
+      expect(logs, contains('╟ operation: query Users'));
+      expect(
+        logs,
+        contains('╟ variables: {"first":15,"password":"[REDACTED]"}'),
+      );
+      expect(logs, contains('╟ api: demo'));
+      expect(logs, isNot(contains('gql.')));
+      expect(logs, isNot(contains('Request Body')));
+      expect(
+        lines,
+        containsAll([
+          '║ query Users(\$first: Int) {',
+          '║   users(first: \$first) {',
+          '║ }',
+        ]),
+      );
+      for (final line in lines.where((l) => l.isNotEmpty)) {
+        expect(line, matches(RegExp('^[║╔╟╚]')), reason: line);
+      }
+    });
+
+    test('recognises a GraphQL body without dio_graphql', () {
+      final logs = log().join('\n');
+      expect(logs, contains('[REQUEST] ║ POST ║ query Users '));
+      expect(logs, contains('╟ operation: query Users'));
+    });
+
+    test('nested response maps close once and print as JSON', () {
+      final lines = log();
+      expect(lines.where((l) => l.trim() == '║'), isNotEmpty);
+      final body = lines.skipWhile((l) => !l.contains('Body')).join('\n');
+      expect(body, contains('"page": {"next":true,"cursor":"u1"}'));
+      final opens = '{'.allMatches(body).length;
+      final closes = '}'.allMatches(body).length;
+      expect(closes, opens);
+    });
+
+    test('lists GraphQL errors before the body', () {
+      final logs = log(
+        data: {
+          'data': null,
+          'errors': [
+            {
+              'message': 'Not signed in',
+              'path': ['me'],
+              'locations': [
+                {'line': 2, 'column': 3},
+              ],
+              'extensions': {'code': 'UNAUTHENTICATED'},
+            },
+          ],
+        },
+      ).join('\n');
+      expect(logs, contains('[RESPONSE] ║ GraphQL errors · 1'));
+      expect(logs, contains('╟ [UNAUTHENTICATED] Not signed in'));
+      expect(logs, contains('║   path: me  at 2:3'));
+      expect(
+        logs.indexOf('GraphQL errors'),
+        lessThan(logs.indexOf('[RESPONSE] ║ Body')),
+      );
+    });
+  });
 }

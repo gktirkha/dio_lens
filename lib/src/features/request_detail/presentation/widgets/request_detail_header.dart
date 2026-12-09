@@ -6,6 +6,7 @@ import '../../../../core/widgets/dio_lens_icon_button.dart';
 import '../../../../core/widgets/method_chip.dart';
 import '../../../../core/widgets/status_badge.dart';
 import '../../../../theme/dio_lens_theme.dart';
+import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 import '../../domain/entities/request_detail_entity.dart';
 import '../../../simulation/presentation/widgets/simulation_widgets.dart';
 
@@ -101,6 +102,14 @@ class RequestDetailHeader extends StatelessWidget {
                             state: request.state,
                             statusCode: request.statusCode,
                           ),
+                          if (request.graphql != null) ...[
+                            const SizedBox(width: 7),
+                            GraphQLTag(
+                              status: request.graphqlResult?.status,
+                              errorCount:
+                                  request.graphqlResult?.errors.length ?? 0,
+                            ),
+                          ],
                           if (request.simulation case final simulation?) ...[
                             const SizedBox(width: 7),
                             SimulationTag(
@@ -111,20 +120,34 @@ class RequestDetailHeader extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        request.path,
-                        textDirection: LtrContent.direction,
-                        textAlign: ltrAlign,
-                        style: mono.copyWith(
+                      if (request.graphql case final graphql?)
+                        GraphQLOperationText(
+                          info: graphql,
                           fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          maxLines: 3,
+                          textAlign: ltrAlign,
+                        )
+                      else
+                        Text(
+                          request.path,
+                          textDirection: LtrContent.direction,
+                          textAlign: ltrAlign,
+                          style: mono.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
                       const SizedBox(height: 3),
                       Text(
-                        query == null
-                            ? request.host
-                            : '${request.host}?${_readable(query)}',
+                        [
+                          // A GraphQL operation took the path's line.
+                          if (request.graphql == null)
+                            request.host
+                          else
+                            '${request.host}${request.path}',
+                          if (query != null && request.graphql == null)
+                            '?${_readable(query)}',
+                        ].join(),
                         textDirection: LtrContent.direction,
                         textAlign: ltrAlign,
                         style: mono.copyWith(

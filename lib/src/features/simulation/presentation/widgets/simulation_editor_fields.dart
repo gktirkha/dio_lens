@@ -350,6 +350,9 @@ enum SimulationEditKind {
 
   /// Query parameters.
   query,
+
+  /// GraphQL variables; values are JSON.
+  variables,
 }
 
 /// Header or query edits of a rule: one row per edit, with Set, Add or
@@ -463,7 +466,11 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
   Widget build(BuildContext context) {
     final theme = DioLensTheme.of(context);
     final kind = widget.kind;
-    final noun = kind == SimulationEditKind.query ? 'parameter' : 'header';
+    final noun = switch (kind) {
+      SimulationEditKind.query => 'parameter',
+      SimulationEditKind.variables => 'variable',
+      _ => 'header',
+    };
     final used = {for (final e in widget.edits) e.name.toLowerCase()};
     final suggestions = [
       for (final s
@@ -473,7 +480,8 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
                 SimulationEditKind.request => headerSuggestions(
                   DioLensSettings.defaultSuggestedRequestHeaders,
                 ),
-                SimulationEditKind.query => const <(String, String)>[],
+                SimulationEditKind.query ||
+                SimulationEditKind.variables => const <(String, String)>[],
               })
         if (!used.contains(s.$1.toLowerCase())) s,
     ];
@@ -494,6 +502,9 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
                 'by its interceptors',
           SimulationEditKind.query =>
             'Changes on top of the query the app sends',
+          SimulationEditKind.variables =>
+            'Changes on top of the variables the app sends. Values are JSON: '
+                '5, true, "text", {"a": 1}; anything else is sent as text',
         }, style: TextStyle(fontSize: 12, color: theme.textFaint)),
         const SizedBox(height: 10),
         for (final MapEntry(:key, :value) in widget.autoHeaders.entries)
@@ -548,9 +559,11 @@ class _SimulationHeaderEditorState extends State<SimulationHeaderEditor> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    kind == SimulationEditKind.query
-                        ? 'Original'
-                        : 'Original headers',
+                    switch (kind) {
+                      SimulationEditKind.query => 'Original',
+                      SimulationEditKind.variables => 'Original variables',
+                      _ => 'Original headers',
+                    },
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -897,6 +910,9 @@ class _EditRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
+                    autocorrect: false,
+                    smartQuotesType: SmartQuotesType.disabled,
+                    smartDashesType: SmartDashesType.disabled,
                     controller: name,
                     style: fieldStyle,
                     textDirection: TextDirection.ltr,
@@ -913,6 +929,9 @@ class _EditRow extends StatelessWidget {
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 12),
                 child: TextField(
+                  autocorrect: false,
+                  smartQuotesType: SmartQuotesType.disabled,
+                  smartDashesType: SmartDashesType.disabled,
                   controller: value,
                   style: fieldStyle,
                   textDirection: TextDirection.ltr,

@@ -21,6 +21,7 @@ _RequestListItemEntity _$RequestListItemEntityFromJson(
       : Duration(microseconds: (json['duration'] as num).toInt()),
   responseSize: (json['response_size'] as num?)?.toInt(),
   errorType: $enumDecodeNullable(_$DioExceptionTypeEnumMap, json['error_type']),
+  retriedAs: (json['retried_as'] as num?)?.toInt(),
   requestContentType: json['request_content_type'] as String?,
   responseContentType: json['response_content_type'] as String?,
   hasFileUpload: json['has_file_upload'] as bool? ?? false,
@@ -30,6 +31,14 @@ _RequestListItemEntity _$RequestListItemEntityFromJson(
       : RequestSimulationEntity.fromJson(
           json['simulation'] as Map<String, dynamic>,
         ),
+  graphql: json['graphql'] == null
+      ? null
+      : GraphQLInfoEntity.fromJson(json['graphql'] as Map<String, dynamic>),
+  graphqlStatus: $enumDecodeNullable(
+    _$GraphQLStatusEnumMap,
+    json['graphql_status'],
+  ),
+  graphqlErrorCount: (json['graphql_error_count'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$RequestListItemEntityToJson(
@@ -45,11 +54,15 @@ Map<String, dynamic> _$RequestListItemEntityToJson(
   'duration': instance.duration?.inMicroseconds,
   'response_size': instance.responseSize,
   'error_type': _$DioExceptionTypeEnumMap[instance.errorType],
+  'retried_as': instance.retriedAs,
   'request_content_type': instance.requestContentType,
   'response_content_type': instance.responseContentType,
   'has_file_upload': instance.hasFileUpload,
   'request_body_incomplete': instance.requestBodyIncomplete,
   'simulation': instance.simulation?.toJson(),
+  'graphql': instance.graphql?.toJson(),
+  'graphql_status': _$GraphQLStatusEnumMap[instance.graphqlStatus],
+  'graphql_error_count': instance.graphqlErrorCount,
 };
 
 const _$RequestStateEnumMap = {
@@ -68,4 +81,12 @@ const _$DioExceptionTypeEnumMap = {
   DioExceptionType.connectionError: 'connectionError',
   DioExceptionType.unknown: 'unknown',
   DioExceptionType.transformTimeout: 'transformTimeout',
+};
+
+const _$GraphQLStatusEnumMap = {
+  GraphQLStatus.success: 'success',
+  GraphQLStatus.partial: 'partial',
+  GraphQLStatus.error: 'error',
+  GraphQLStatus.none: 'none',
+  GraphQLStatus.invalid: 'invalid',
 };

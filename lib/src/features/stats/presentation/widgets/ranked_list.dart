@@ -2,10 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/utils/ltr_content.dart';
 import '../../../../theme/dio_lens_theme.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
+import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 
 /// One row of a [RankedList]: label, displayed value, score for the bar, and
-/// whether to highlight it.
-typedef RankedItem = ({String label, String value, double score, bool warn});
+/// whether to highlight it. [operation] is set when the row is a named GraphQL
+/// operation, which is shown in place of [label] with the GQL tag.
+typedef RankedItem = ({
+  String label,
+  GraphQLInfoEntity? operation,
+  String value,
+  double score,
+  bool warn,
+});
 
 /// Rows with a label, a value and a bar proportional to the top score.
 class RankedList extends StatelessWidget {
@@ -31,18 +40,29 @@ class RankedList extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      items[i].label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: LtrContent.direction,
-                      textAlign: ltrAlign,
-                      style: theme.monoTextStyle.copyWith(
+                    child: switch (items[i].operation) {
+                      final operation? => GraphQLOperationText(
+                        info: operation,
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
+                        textAlign: ltrAlign,
                       ),
-                    ),
+                      null => Text(
+                        items[i].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: LtrContent.direction,
+                        textAlign: ltrAlign,
+                        style: theme.monoTextStyle.copyWith(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    },
                   ),
+                  if (items[i].operation != null) ...[
+                    const SizedBox(width: 8),
+                    const GraphQLTag(),
+                  ],
                   const SizedBox(width: 10),
                   Text(
                     items[i].value,

@@ -9,10 +9,18 @@ import 'collapsible_section.dart';
 /// Card describing why a request failed without a response.
 class ErrorCard extends StatelessWidget {
   /// Creates the error card.
-  const ErrorCard({super.key, required this.type, required this.message});
+  const ErrorCard({
+    super.key,
+    required this.type,
+    this.retriedAs,
+    required this.message,
+  });
 
   /// The Dio exception type; unknown when null.
   final DioExceptionType? type;
+
+  /// The retry number that replaced this attempt; null when not retried.
+  final int? retriedAs;
 
   /// The error message.
   final String? message;
@@ -37,9 +45,11 @@ class ErrorCard extends StatelessWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  type == null
-                      ? 'Request failed'
-                      : 'DioExceptionType.${type.name}',
+                  switch ((retriedAs, type)) {
+                    (final retry?, _) => 'Retried (retry #$retry)',
+                    (null, final type?) => 'DioExceptionType.${type.name}',
+                    (null, null) => 'Request failed',
+                  },
                   textDirection: LtrContent.direction,
                   textAlign: LtrContent.align(context),
                   style: theme.monoTextStyle.copyWith(

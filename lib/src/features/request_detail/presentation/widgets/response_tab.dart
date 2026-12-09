@@ -8,7 +8,11 @@ import '../../../../theme/dio_lens_theme.dart';
 import '../../../settings/domain/entities/dio_lens_settings.dart';
 import '../../../settings/domain/enums/dio_lens_redaction_target.dart';
 import '../../domain/entities/request_detail_entity.dart';
+import '../../../../core/utils/format_utils.dart';
+import '../../../graphql/domain/entities/graphql_info_entity.dart';
+import '../../../graphql/presentation/widgets/graphql_widgets.dart';
 import 'body_view.dart';
+import 'collapsible_section.dart';
 import 'error_card.dart';
 import 'image_preview.dart';
 import 'key_value_box.dart';
@@ -35,7 +39,11 @@ class ResponseTab extends StatelessWidget {
     final sections = switch (request.state) {
       RequestState.pending => [const _Waiting()],
       RequestState.failed => [
-        ErrorCard(type: request.errorType, message: request.errorMessage),
+        ErrorCard(
+          type: request.errorType,
+          retriedAs: request.retriedAs,
+          message: request.errorMessage,
+        ),
         if (request.stackTrace case final trace? when trace.isNotEmpty)
           StackTraceSection(stackTrace: trace),
       ],
@@ -54,8 +62,16 @@ class ResponseTab extends StatelessWidget {
     final contentType = request.responseContentType ?? '';
     final body = request.responseBody;
     final isImage = contentType.toLowerCase().startsWith('image/');
+    final graphql = graphqlResponseSections(request);
+    // A readable GraphQL answer shows its parts, then the raw body in a
+    // section that starts open; a body that is not GraphQL is shown as usual
+    // below its status.
+    final foldBody =
+        graphql != null &&
+        request.graphqlResult?.status != GraphQLStatus.invalid;
 
     return [
+      ...?graphql,
       if (request.responseHeaders.isEmpty)
         const _Labelled(label: 'Headers', child: _Muted('None'))
       else
@@ -74,25 +90,39 @@ class ResponseTab extends StatelessWidget {
               ),
           ],
         ),
-      _Labelled(
-        label: 'Body',
-        child: isImage
-            ? ImagePreview(
-                bytes: switch (body) {
-                  Uint8List b => b,
-                  List<int> b => Uint8List.fromList(b),
-                  String encoded => _decodeBase64(encoded),
-                  _ => null,
-                },
-                contentType: request.responseContentType,
-                size: request.responseSize,
-              )
-            : BodyView(
-                body: body,
-                contentType: request.responseContentType,
-                emptyLabel: 'No response body.',
-              ),
-      ),
+      if (foldBody)
+        CollapsibleSection(
+          title: 'Raw body',
+          initiallyExpanded: true,
+          trailingLabel: FormatUtils.shortContentType(
+            request.responseContentType,
+          ),
+          child: BodyView(
+            body: body,
+            contentType: request.responseContentType,
+            emptyLabel: 'No response body.',
+          ),
+        )
+      else
+        _Labelled(
+          label: 'Body',
+          child: isImage
+              ? ImagePreview(
+                  bytes: switch (body) {
+                    Uint8List b => b,
+                    List<int> b => Uint8List.fromList(b),
+                    String encoded => _decodeBase64(encoded),
+                    _ => null,
+                  },
+                  contentType: request.responseContentType,
+                  size: request.responseSize,
+                )
+              : BodyView(
+                  body: body,
+                  contentType: request.responseContentType,
+                  emptyLabel: 'No response body.',
+                ),
+        ),
     ];
   }
 }

@@ -8,6 +8,7 @@ import 'package:dio_lens/dio_lens.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'src/demo_file_picker.dart';
+import 'src/demo_graphql.dart';
 import 'src/demo_page.dart';
 import 'src/platform/platform.dart';
 
@@ -61,6 +62,9 @@ void main() {
     // Dio Lens has no file picker of its own: the app shows its own for form
     // file fields, File bodies and importing rules. This one is a demo.
     onPickFile: demoFilePicker(navigatorKey),
+    // httpbingo is not a GraphQL server: these rules answer the GraphQL
+    // buttons. They are added once, then managed in the Simulations tab.
+    simulations: graphqlSimulations(),
   );
 
   // Add Dio Lens last, and pass the Dio so Replay can re-send through it.
