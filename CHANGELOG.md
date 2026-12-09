@@ -40,6 +40,11 @@
   editor has GraphQL presets, operation suggestions and an errors editor
   with code chips. "Sent as" shows the URL decoded. Rules saved before this
   version stay HTTP rules.
+- **Docs and example.** A README GraphQL section covers the `dio_graphql`
+  extras Dio Lens reads, how other requests are recognised, and that
+  subscriptions don't appear; another covers GraphQL rules. The example app
+  has a GraphQL section, answered by simulation rules, with success, URL,
+  partial, upload, 401, error and redacted-variable requests.
 - **Detail improvements.**
   - The raw view shows `\n` inside strings as real line breaks. Tap Copy for
     the exact JSON, or long-press it for the version with line breaks.
